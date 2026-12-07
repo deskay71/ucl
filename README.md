@@ -1,4 +1,4 @@
-# UCL Edge — 2026/27 Champions League pre-match terminal
+# ucl — UCL Edge: 2026/27 Champions League pre-match terminal
 
 A quantitative research terminal for the **2026/27 UEFA Champions League league phase**, built
 as a Champions-League-only system in the shape of a pre-stake terminal. It replaces multi-league
