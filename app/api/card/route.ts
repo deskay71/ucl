@@ -1,11 +1,21 @@
 import { NextResponse } from "next/server";
-import { ANALYSES, TABLE, PROJECTIONS, LEAGUE, SEASON_SIMULATION } from "@/lib/model";
+import {
+  ANALYSES,
+  UPCOMING_ANALYSES,
+  TABLE,
+  PROJECTIONS,
+  LEAGUE,
+  SEASON_SIMULATION,
+  fixturesForTeam,
+} from "@/lib/model";
+import { TEAMS } from "@/data/ucl";
 import { simulateTournament } from "@/lib/knockout";
 
 const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
 
 /**
- * Machine-readable snapshot of the matchday 6 card.
+ * Machine-readable snapshot of the model output: the ranked matchday-6 card,
+ * every remaining fixture, and each club's forward calendar.
  * Useful for anyone who wants the model output without scraping the page.
  */
 export async function GET() {
@@ -17,6 +27,8 @@ export async function GET() {
         stage: "League phase",
         matchday: 6,
         lastCompletedMatchday: 5,
+        remainingMatchdays: [6, 7, 8],
+        remainingFixtures: UPCOMING_ANALYSES.length,
         generatedFrom: "data/ucl.ts",
         note: "Prices are model-estimated, not live bookmaker quotes.",
       },
@@ -35,30 +47,39 @@ export async function GET() {
         points: r.points,
         form: r.form.join(""),
       })),
-      card: ANALYSES.map((a, i) => ({
-        rank: i + 1,
-        matchday: a.fixture.md,
-        kickoffUtc: `${a.fixture.date}T${a.fixture.kickoffUtc}:00Z`,
-        home: a.home.name,
-        away: a.away.name,
-        venue: a.fixture.venue,
-        expectedGoals: { home: a.xg.home, away: a.xg.away },
-        probabilities: {
-          home: round(a.homeWin),
+      card: ANALYSES.map((a, i) => snapshot(a, i + 1)),
+      // Every fixture still to be played, matchdays 6-8, in kick-off order.
+      fixtures: UPCOMING_ANALYSES.map((a) =>
+        snapshot(
+          a,
+          UPCOMING_ANALYSES.filter(
+            (b) => b.best.edge > a.best.edge || (b.best.edge === a.best.edge && b.fixture.id < a.fixture.id)
+          ).length + 1
+        )
+      ).sort((x, y) => x.kickoffUtc.localeCompare(y.kickoffUtc)),
+      // Each club's remaining calendar — the "what next for my team" view.
+      clubs: TEAMS.map((t) => ({
+        team: t.name,
+        code: t.code,
+        fixtures: fixturesForTeam(t.id).map((a) => ({
+          matchday: a.fixture.md,
+          date: a.fixture.date,
+          kickoffUtc: `${a.fixture.date}T${a.fixture.kickoffUtc}:00Z`,
+          home: a.home.name,
+          away: a.away.name,
+          venue: a.fixture.venue,
+          expectedGoals: { home: round(a.xg.home), away: round(a.xg.away) },
+          probabilities: {
+            home: round(a.homeWin),
+            draw: round(a.draw),
+            away: round(a.awayWin),
+          },
+          win: round(a.fixture.home === t.id ? a.homeWin : a.awayWin),
           draw: round(a.draw),
-          away: round(a.awayWin),
-        },
-        confidence: a.confidence,
-        tier: a.tier,
-        pick: {
-          market: a.best.label,
-          probability: round(a.best.probability),
-          fairOdds: a.best.fairOdds,
-          marketOdds: a.best.marketOdds,
-          edge: a.best.edge,
-        },
-        trap: a.isTrap,
-        scorelines: a.scorelines.map((s) => ({ score: s.s, probability: round(s.p) })),
+          loss: round(a.fixture.home === t.id ? a.awayWin : a.homeWin),
+          squadPressure: round(a.fixture.home === t.id ? a.availability.home : a.availability.away),
+          pick: { market: a.best.label, probability: round(a.best.probability), edge: a.best.edge },
+        })),
       })),
       projections: PROJECTIONS.map((p) => ({
         team: p.teamId,
@@ -98,4 +119,35 @@ export async function GET() {
 
 function round(v: number) {
   return Math.round(v * 1000) / 1000;
+}
+
+function snapshot(a: (typeof ANALYSES)[number], rank: number) {
+  return {
+    rank,
+    matchday: a.fixture.md,
+    date: a.fixture.date,
+    kickoffUtc: `${a.fixture.date}T${a.fixture.kickoffUtc}:00Z`,
+    home: a.home.name,
+    away: a.away.name,
+    venue: a.fixture.venue,
+    expectedGoals: { home: round(a.xg.home), away: round(a.xg.away) },
+    probabilities: {
+      home: round(a.homeWin),
+      draw: round(a.draw),
+      away: round(a.awayWin),
+    },
+    // Squad pressure at this fixture's date, 0 = full strength.
+    squadPressure: { home: round(a.availability.home), away: round(a.availability.away) },
+    confidence: a.confidence,
+    tier: a.tier,
+    pick: {
+      market: a.best.label,
+      probability: round(a.best.probability),
+      fairOdds: a.best.fairOdds,
+      marketOdds: a.best.marketOdds,
+      edge: a.best.edge,
+    },
+    trap: a.isTrap,
+    scorelines: a.scorelines.map((s) => ({ score: s.s, probability: round(s.p) })),
+  };
 }

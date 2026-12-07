@@ -80,6 +80,41 @@ else {
      `MD7 ${b.fixture.home}-${b.fixture.away} ${b.fixture.date}, MD8 ${c.fixture.home}-${c.fixture.away} ${c.fixture.date}`);
 }
 
+// 5b. All 36 clubs, not just Real Madrid: three remaining fixtures each, every
+// one priced, with the club's own win probability defined for each matchday.
+let clubsComplete = 0;
+for (const t of TEAMS) {
+  const list = fixturesForTeam(t.id);
+  const mds = new Set(list.map((a) => a.fixture.md));
+  if (![6, 7, 8].every((m) => mds.has(m))) {
+    fail(`${t.id}: remaining matchdays are ${[...mds].join(",")}`);
+    continue;
+  }
+  for (const a of list) {
+    const win = a.fixture.home === t.id ? a.homeWin : a.awayWin;
+    if (!(win > 0 && win < 1)) fail(`${t.id} MD${a.fixture.md}: win probability ${win}`);
+  }
+  clubsComplete += 1;
+}
+if (clubsComplete === TEAMS.length) {
+  ok(`all ${TEAMS.length} clubs have three priced remaining fixtures`);
+} else {
+  fail(`${clubsComplete}/${TEAMS.length} clubs complete`);
+}
+
+// 5c. Every club with a dated injury must see its pressure fall by MD7 or MD8.
+const bandedClubs = TEAMS.filter((t) =>
+  INJURIES.some((i) => i.teamId === t.id && i.etaDate && i.status !== "returned")
+);
+for (const t of bandedClubs) {
+  const p6 = squadPressure(t.id, "2026-12-09");
+  const p8 = squadPressure(t.id, "2027-01-27");
+  if (p8 > p6 + 1e-12) fail(`${t.id}: pressure rises between MD6 and MD8`);
+}
+if (failures === 0) {
+  ok(`${bandedClubs.length} clubs with dated returns: pressure never rises into January`);
+}
+
 // 6. Probabilities on every future fixture are coherent.
 for (const a of UPCOMING_ANALYSES) {
   const sum = a.homeWin + a.draw + a.awayWin;

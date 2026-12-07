@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { TABLE, ELO, PROJECTIONS, attackRate, defenceRate, projectionById, analysisForTeam, pct } from "@/lib/model";
+import {
+  TABLE, ELO, PROJECTIONS, attackRate, defenceRate, projectionById, fixturesForTeam, pct,
+} from "@/lib/model";
 import { INJURIES, squadPressure } from "@/data/injuries";
 import { netSentiment } from "@/data/sentiment";
 import { Crest } from "@/components/Crest";
@@ -18,7 +20,7 @@ export default function TeamsPage() {
       <SectionHeading
         eyebrow="36 clubs · MD1–5"
         title="Club index"
-        sub="Every side in the phase, with its Elo rating, attack and defence multipliers, availability pressure, net sentiment and modelled qualification odds. Open a club for its full match log."
+        sub="Every side in the phase, with its Elo rating, attack and defence multipliers, availability pressure, net sentiment and modelled qualification odds — plus all three of its remaining fixtures, each priced at its own date. Open a club for its full match log and forward calendar."
         right={<Tone tone="neutral" size="xs">{rows.length} clubs</Tone>}
       />
 
@@ -28,7 +30,11 @@ export default function TeamsPage() {
           const sent = netSentiment(r.team.id);
           const proj = projectionById[r.team.id];
           const injuries = INJURIES.filter((x) => x.teamId === r.team.id && x.status !== "returned");
-          const next = analysisForTeam(r.team.id);
+          const fixtures = fixturesForTeam(r.team.id);
+          // Availability is read at the club's next kick-off, not at the day
+          // the team news was compiled.
+          const next = fixtures[0];
+          const atKickoff = squadPressure(r.team.id, next?.fixture.date);
           const isHome = next?.fixture.home === r.team.id;
 
           return (
@@ -85,13 +91,30 @@ export default function TeamsPage() {
                 </div>
               </div>
 
-              {next && (
-                <div className="mt-2.5 flex items-center gap-1.5 rounded-md bg-white/[0.03] px-2 py-1.5 text-[10.5px]">
-                  <span className="label-xs">MD6</span>
-                  <span className="text-mist-300">
-                    {isHome ? "v" : "at"} {isHome ? next.away.short : next.home.short}
-                  </span>
-                  <span className="num ml-auto text-mist-400">{pct(isHome ? next.homeWin : next.awayWin)}</span>
+              {fixtures.length > 0 && (
+                <div className="mt-2.5 space-y-0.5 rounded-md bg-white/[0.03] px-2 py-1.5">
+                  {fixtures.map((f) => {
+                    const home = f.fixture.home === r.team.id;
+                    return (
+                      <div key={f.fixture.id} className="flex items-center gap-1.5 text-[10.5px]">
+                        <span className="label-xs w-7">M{f.fixture.md}</span>
+                        <span className="num w-8 shrink-0 text-[9.5px] text-mist-500">
+                          {f.fixture.date.slice(5)}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-mist-300">
+                          {home ? "v" : "at"} {home ? f.away.short : f.home.short}
+                        </span>
+                        <span
+                          className={
+                            "num font-semibold " +
+                            (pct(home ? f.homeWin : f.awayWin) >= "50%" ? "text-lime-400" : "text-mist-400")
+                          }
+                        >
+                          {pct(home ? f.homeWin : f.awayWin)}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </Link>

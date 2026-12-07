@@ -160,7 +160,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
           {next && opponent && teamXg && (
             <section className="panel overflow-hidden">
               <div className="border-b border-white/8 px-4 py-2.5">
-                <div className="label-xs">Next fixture · MD{next.fixture.md}</div>
+                <div className="label-xs">Next fixture · MD{next.fixture.md} · {fixtures.length - 1} more to follow</div>
                 <div className="mt-1 flex items-center gap-2">
                   <Crest team={next.home} size={20} />
                   <span className="text-[13px] font-bold text-white">{next.home.short}</span>
@@ -236,29 +236,46 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
             )}
           </section>
 
-          {fixtures.length > 1 && (
+          {fixtures.length > 0 && (
             <section className="panel overflow-hidden">
               <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">
-                <h2 className="text-[13.5px] font-bold text-white">Remaining fixtures</h2>
+                <h2 className="text-[13.5px] font-bold text-white">Forward calendar</h2>
                 <Tone tone="neutral" size="xs">{fixtures.length} priced</Tone>
+                <span className="ml-auto text-[10px] text-mist-500">win % · availability</span>
               </div>
               <div className="divide-y divide-white/5">
-                {fixtures.slice(1).map((f) => {
+                {fixtures.map((f) => {
                   const home = f.fixture.home === id;
+                  const own = home ? f.availability.home : f.availability.away;
+                  const opp = home ? f.availability.away : f.availability.home;
                   return (
                     <div key={f.fixture.id} className="flex items-center gap-2 px-4 py-1.5 text-[11.5px]">
                       <span className="label-xs w-8">M{f.fixture.md}</span>
-                      <span className="num text-[10px] text-mist-500">{f.fixture.date.slice(5)}</span>
+                      <span className="num w-10 shrink-0 text-[10px] text-mist-500">
+                        {f.fixture.date.slice(5)}
+                      </span>
                       <span className="min-w-0 flex-1 truncate font-semibold text-mist-200">
                         {home ? "v" : "at"} {home ? f.away.short : f.home.short}
                       </span>
-                      <span className="num text-[11px] font-bold text-mist-200">
+                      <span className="num text-[9.5px] text-mist-500" title="Opponent squad pressure">
+                        {opp > 0.05 ? `opp ${Math.round(opp * 100)}%` : "opp full"}
+                      </span>
+                      <span
+                        className={"num w-10 text-right " + (own > 0.3 ? "text-rose-400" : "text-lime-400")}
+                        title="This club's own squad pressure at that fixture"
+                      >
+                        {Math.round(own * 100)}%
+                      </span>
+                      <span className="num w-9 text-right text-[11px] font-bold text-mist-200">
                         {pct(home ? f.homeWin : f.awayWin)}
                       </span>
-                      <span className="text-[9.5px] text-mist-500">win</span>
                     </div>
                   );
                 })}
+              </div>
+              <div className="border-t border-white/8 px-4 py-2 text-[10px] leading-relaxed text-mist-500">
+                Availability is read at each kick-off, not at the day the team news was published — a player with a
+                published return date stops counting once that date passes.
               </div>
             </section>
           )}

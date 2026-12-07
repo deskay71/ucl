@@ -15,7 +15,7 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 | --- | --- |
 | `/` | Ranked card for every remaining fixture (MD6–8, matchday selector), delta feed, KPI strip, results-vs-predictions scorecard |
 | `/standings` | Verified league table (MD1–5) + 4,000-run Monte Carlo qualification projections |
-| `/teams` | Index of all 36 clubs with Elo, attack/defence rates, availability, projections |
+| `/teams` | Index of all 36 clubs with Elo, attack/defence rates, availability, projections and all three remaining fixtures |
 | `/teams/[id]` | Per-club match log, goals chart, availability, sentiment, next fixture and all remaining matchdays |
 | `/injuries` | Full availability board grouped by status, with modelled impact weights |
 | `/sentiment` | Scored, weighted pre-matchday 6 story feed |
@@ -23,7 +23,7 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 | `/knockout` | Simulated playoff → R16 → QF → SF → final bracket, with champion odds |
 | `/knockout/[id]` | A club's most likely route to the trophy, round by round |
 | `/model` | Methodology, provenance, worked example and limitations |
-| `/api/card` | JSON snapshot: table, ranked card, probabilities, projections |
+| `/api/card` | JSON snapshot: table, ranked card, every remaining fixture, each club's forward calendar, projections, knockout odds |
 
 ## The model
 
@@ -97,7 +97,17 @@ full walk must produce an identical pick.
 
 The terminal prices the whole forward calendar: 18 fixtures on each of matchdays 6, 7 and 8,
 54 in total, plus the simulated knockout rounds. A matchday selector on `/` switches the
-ranked board between them, and every club page lists all three of its remaining fixtures.
+ranked board between them.
+
+It covers **every club, not just one**. The remaining-fixtures board on `/` has two views:
+
+- **By matchday** — the 54 fixtures in kick-off order, with 1X2 and the edge on the model's pick.
+- **All 36 clubs** — one row per club, its MD6/MD7/MD8 opponent, the model's win probability in
+  each, a red flag when availability is a problem at the next kick-off, and its top-8 bye odds.
+
+Club pages carry a **forward calendar** listing all three remaining fixtures with the club's own
+win probability and its own squad pressure at each date. `/api/card` exposes the same data as
+`fixtures` (all 54) and `clubs` (36 calendars) alongside the ranked `card`.
 
 The important part is *when* availability is read. The compiled team news is a matchday-6
 snapshot, so using it unchanged for a January fixture would have Real Madrid missing Mbappé,
@@ -131,7 +141,7 @@ npx tsc --noEmit   # types
 npm run verify            # re-reconcile the result set against the official table
 npm run verify:backtest   # assert the backtest never sees the matchday it prices
 npm run verify:knockout   # bracket arithmetic, monotonicity and reproducibility
-npm run verify:upcoming   # all 54 remaining fixtures priced, date-banded availability, next-fixture resolution
+npm run verify:upcoming   # all 54 fixtures and all 36 club calendars priced, date-banded availability
 ```
 
 ## Stack
