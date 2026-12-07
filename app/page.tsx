@@ -71,7 +71,8 @@ export default function Home() {
             <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-mist-300">
               A pre-match research terminal for the {DATA_META.season} league phase. The model reads all{" "}
               {LEAGUE.matches} completed matches, {INJURIES.length} injury records and {SENTIMENT.length} published
-              stories, then prices every matchday 6 fixture — 1X2, goals, BTTS, handicaps and clean sheets.
+              stories, then prices all 54 remaining fixtures — matchdays 6, 7 and 8, plus the simulated road to the
+              final. Every one gets 1X2, goals, BTTS, handicaps and clean sheets.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
