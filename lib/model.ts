@@ -513,7 +513,7 @@ export type Projection = {
 
 const RUNS = 4000;
 
-function samplePoisson(lambda: number, rand: () => number): number {
+export function samplePoisson(lambda: number, rand: () => number): number {
   const L = Math.exp(-lambda);
   let k = 0;
   let p = 1;
@@ -524,7 +524,7 @@ function samplePoisson(lambda: number, rand: () => number): number {
   return k - 1;
 }
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   return function () {
     seed |= 0;
     seed = (seed + 0x6d2b79f5) | 0;
@@ -534,7 +534,13 @@ function mulberry32(seed: number) {
   };
 }
 
-export function projectSeason(runs = RUNS): Projection[] {
+export type SeasonSimulation = {
+  projections: Projection[];
+  /** Final league-phase table from each run, best-placed first. */
+  tables: string[][];
+};
+
+export function projectSeasonDetailed(runs = RUNS): SeasonSimulation {
   const remaining = [...MD6, ...MD7, ...MD8];
   const base = Object.fromEntries(TABLE.map((r) => [r.team.id, r]));
 
@@ -550,6 +556,7 @@ export function projectSeason(runs = RUNS): Projection[] {
   const ptsSum = Object.fromEntries(TEAMS.map((t) => [t.id, 0]));
 
   const rand = mulberry32(20261208);
+  const tables: string[][] = [];
 
   for (let run = 0; run < runs; run++) {
     const pts = Object.fromEntries(TABLE.map((r) => [r.team.id, r.points]));
@@ -571,6 +578,7 @@ export function projectSeason(runs = RUNS): Projection[] {
     const order = TEAMS.map((t) => t.id).sort(
       (x, y) => pts[y] - pts[x] || gd[y] - gd[x] || gf[y] - gf[x]
     );
+    tables.push(order);
     order.forEach((id, idx) => {
       if (idx < 8) top8[id]++;
       else if (idx < 24) playoff[id]++;
@@ -579,17 +587,25 @@ export function projectSeason(runs = RUNS): Projection[] {
     for (const id of Object.keys(pts)) ptsSum[id] += pts[id];
   }
 
-  return TABLE.map((r) => ({
-    teamId: r.team.id,
-    points: r.points,
-    top8: top8[r.team.id] / runs,
-    playoff: playoff[r.team.id] / runs,
-    eliminated: elim[r.team.id] / runs,
-    projectedPoints: ptsSum[r.team.id] / runs,
-  }));
+  return {
+    tables,
+    projections: TABLE.map((r) => ({
+      teamId: r.team.id,
+      points: r.points,
+      top8: top8[r.team.id] / runs,
+      playoff: playoff[r.team.id] / runs,
+      eliminated: elim[r.team.id] / runs,
+      projectedPoints: ptsSum[r.team.id] / runs,
+    })),
+  };
 }
 
-export const PROJECTIONS = projectSeason();
+export function projectSeason(runs = RUNS): Projection[] {
+  return projectSeasonDetailed(runs).projections;
+}
+
+export const SEASON_SIMULATION = projectSeasonDetailed();
+export const PROJECTIONS = SEASON_SIMULATION.projections;
 export const projectionById = Object.fromEntries(PROJECTIONS.map((p) => [p.teamId, p]));
 
 // ── 7. Aggregates for the dashboard ──────────────────────────────────────────

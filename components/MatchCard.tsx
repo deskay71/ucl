@@ -7,6 +7,7 @@ import { pct, projectionById, tableById } from "@/lib/model";
 import { injuriesFor, pressureLabel, squadPressure } from "@/data/injuries";
 import { CATEGORY_META, netSentiment, sentimentFor } from "@/data/sentiment";
 import type { Team } from "@/data/ucl";
+import { formatUtcDate } from "@/lib/fixtures";
 import { Crest } from "./Crest";
 import { Meter, Tone } from "./ui";
 
@@ -16,20 +17,6 @@ const TIER_STYLE: Record<string, { tone: "good" | "info" | "warn" | "neutral"; b
   "SOLID EDGE": { tone: "neutral", bar: "from-violet-400 to-violet-400/50" },
   LEAN: { tone: "warn", bar: "from-amber-400 to-amber-400/40" },
 };
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/**
- * Format a YYYY-MM-DD fixture date without touching the runtime timezone.
- * `toLocaleDateString` on a UTC timestamp renders in the server's local zone,
- * which shifted every matchday by a day on UTC builds.
- */
-function formatUtcDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${WEEKDAYS[day]} ${d} ${MONTHS[m - 1]}`;
-}
 
 function formChips(form: ("W" | "D" | "L")[]) {
   return (

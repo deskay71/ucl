@@ -101,7 +101,7 @@ export function SectionHeading({
   right,
 }: {
   eyebrow?: string;
-  title: string;
+  title: ReactNode;
   sub?: string;
   right?: ReactNode;
 }) {
