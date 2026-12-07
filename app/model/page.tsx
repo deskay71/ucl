@@ -64,6 +64,12 @@ const STEPS = [
   },
   {
     n: "09",
+    title: "Knockout bracket",
+    body:
+      "The league phase is simulated to matchday 8, then the real 2026/27 bracket is played out: 9th–24th into a knockout playoff, 1st–8th joining at the round of 16, an open draw from the quarter-finals, and a neutral final. Every tie reuses the expected-goals model above. Two legs, away goals abolished, extra time at a third of the scoring rate, then penalties. 4,000 tournaments, seed 20261208.",
+  },
+  {
+    n: "10",
     title: "Walk-forward backtest",
     body:
       "Matchdays 3–5 are re-priced by a model refitted on only the results available before each kicked off — ratings, rates and the league environment all rebuilt from scratch — then graded against what happened. Availability and sentiment are switched off, because the compiled boards describe matchday 6 and would leak the future backwards. 54 picks, 63.0% hit against 65.4% expected. Full scorecard on /results.",

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { ANALYSES, TABLE, PROJECTIONS, LEAGUE } from "@/lib/model";
+import { ANALYSES, TABLE, PROJECTIONS, LEAGUE, SEASON_SIMULATION } from "@/lib/model";
+import { simulateTournament } from "@/lib/knockout";
+
+const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
 
 /**
  * Machine-readable snapshot of the matchday 6 card.
@@ -65,6 +68,29 @@ export async function GET() {
         playoff: round(p.playoff),
         eliminated: round(p.eliminated),
       })),
+      // Knockout stage: probability of reaching each round, per club.
+      knockout: {
+        runs: KNOCKOUT.runs,
+        seed: KNOCKOUT.seed,
+        extraTimeRate: round(KNOCKOUT.extraTimeRate),
+        penaltyRate: round(KNOCKOUT.penaltyRate),
+        reach: Object.entries(KNOCKOUT.reach)
+          .map(([team, r]) => ({
+            team,
+            playoff: round(r.playoff),
+            r16: round(r.r16),
+            quarter: round(r.quarter),
+            semi: round(r.semi),
+            final: round(r.final),
+            champion: round(r.champion),
+          }))
+          .sort((a, b) => b.champion - a.champion),
+        topFinals: KNOCKOUT.topFinals.map((f) => ({
+          home: f.home,
+          away: f.away,
+          share: round(f.share),
+        })),
+      },
     },
     { headers: { "cache-control": "public, max-age=60, s-maxage=300" } }
   );

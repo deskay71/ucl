@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ANALYSES, LEAGUE, TABLE, PROJECTIONS, AVG_GOALS_PER_MATCH } from "@/lib/model";
+import { ANALYSES, LEAGUE, TABLE, PROJECTIONS, AVG_GOALS_PER_MATCH, SEASON_SIMULATION } from "@/lib/model";
+import { simulateTournament, nameOf } from "@/lib/knockout";
 import { INJURIES, squadPressure } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
 import { DATA_META, MD6 } from "@/data/ucl";
@@ -26,6 +27,13 @@ export default function Home() {
 
   const bestProjected = [...PROJECTIONS].sort((a, b) => b.projectedPoints - a.projectedPoints)[0];
   const bestProjectedTeam = TABLE.find((r) => r.team.id === bestProjected.teamId)!.team;
+
+  // The bracket is simulated from the same league-phase runs, so the champion
+  // odds on this page and the ones on /knockout cannot disagree.
+  const knockout = simulateTournament(SEASON_SIMULATION.tables);
+  const favourites = Object.entries(knockout.reach)
+    .sort((a, b) => b[1].champion - a[1].champion)
+    .slice(0, 4);
 
   return (
     <div className="space-y-5">
@@ -71,10 +79,10 @@ export default function Home() {
                 League table
               </Link>
               <Link
-                href="/injuries"
+                href="/knockout"
                 className="rounded-lg border border-white/12 bg-white/[0.03] px-3.5 py-2 text-[12.5px] font-semibold text-mist-200 transition-colors hover:border-white/25 hover:text-white"
               >
-                Injury board
+                Road to the final →
               </Link>
             </div>
           </div>
@@ -176,6 +184,35 @@ export default function Home() {
             <Link href="/standings#projection" className="mt-2.5 inline-block text-[11px] font-semibold text-teal-400 hover:underline">
               All 36 projections →
             </Link>
+          </div>
+
+          <div className="panel px-4 py-3">
+            <div className="flex items-center justify-between">
+              <span className="label-xs">Champion odds</span>
+              <Link href="/knockout" className="text-[10.5px] font-semibold text-teal-400 hover:underline">
+                Full bracket →
+              </Link>
+            </div>
+            <div className="mt-2 space-y-1.5">
+              {favourites.map(([id, r]) => (
+                <div key={id} className="flex items-center gap-2">
+                  <span className="w-24 truncate text-[11.5px] font-semibold text-mist-200">{nameOf(id)}</span>
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/8">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-lime-500 to-teal-400"
+                      style={{ width: `${(r.champion / favourites[0][1].champion) * 100}%` }}
+                    />
+                  </div>
+                  <span className="num w-10 text-right text-[10.5px] text-lime-400">
+                    {(r.champion * 100).toFixed(1)}%
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-2 text-[10px] leading-snug text-mist-500">
+              From 4,000 simulated tournaments through the playoff, last 16, quarter-finals, semis and the
+              final.
+            </div>
           </div>
         </div>
       </div>

@@ -20,6 +20,8 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 | `/injuries` | Full availability board grouped by status, with modelled impact weights |
 | `/sentiment` | Scored, weighted pre-matchday 6 story feed |
 | `/results` | All 90 completed matches + walk-forward backtest grading the model's own picks |
+| `/knockout` | Simulated playoff → R16 → QF → SF → final bracket, with champion odds |
+| `/knockout/[id]` | A club's most likely route to the trophy, round by round |
 | `/model` | Methodology, provenance, worked example and limitations |
 | `/api/card` | JSON snapshot: table, ranked card, probabilities, projections |
 
@@ -54,6 +56,20 @@ Real, hand-verified and cited in-app.
   market match sheets).
 - **Sentiment:** ~45 real published headlines about the current campaign, each scored and weighted.
 
+## Road to the final
+
+`lib/knockout.ts` plays the league phase out to matchday 8, then applies the real
+2026/27 bracket to the resulting table: 9th–24th into a knockout playoff, 1st–8th
+joining at the round of 16, an open draw from the quarter-finals, and a neutral final.
+Ties are two legs with away goals abolished; a level aggregate goes to extra time and
+then penalties. Every tie reuses `xgFromRatings`, so the bracket inherits the league-phase
+model rather than adding a second set of assumptions.
+
+4,000 tournaments at seed `20261208`: PSG 36.6% to lift the trophy, Como 24.3%, Real
+Madrid 8.3%. `npm run verify:knockout` pins the bracket arithmetic — 16 playoff places,
+16 R16 places, 8 quarter-finalists, 4 semi-finalists, 2 finalists and exactly 1 champion,
+with reach probabilities that must fall round by round for every club.
+
 ## The backtest
 
 `lib/backtest.ts` re-prices matchdays 3–5 using a model refitted **only** on results
@@ -86,6 +102,7 @@ npm run build      # production build
 npx tsc --noEmit   # types
 npm run verify            # re-reconcile the result set against the official table
 npm run verify:backtest   # assert the backtest never sees the matchday it prices
+npm run verify:knockout   # bracket arithmetic, monotonicity and reproducibility
 ```
 
 ## Stack
