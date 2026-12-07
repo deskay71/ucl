@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ANALYSES, LEAGUE, TABLE, PROJECTIONS, AVG_GOALS_PER_MATCH } from "@/lib/model";
-import { INJURIES } from "@/data/injuries";
+import { INJURIES, squadPressure } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
 import { DATA_META, MD6 } from "@/data/ucl";
 import { KpiStrip } from "@/components/KpiStrip";
@@ -14,14 +14,7 @@ import { CrestPair } from "@/components/Crest";
 export default function Home() {
   const marquee = ANALYSES.slice(0, 4);
   const biggestPressure = [...TABLE]
-    .map((r) => ({
-      row: r,
-      pressure:
-        INJURIES.filter((i) => i.teamId === r.team.id && i.status !== "returned").reduce(
-          (s, i) => s + i.impact,
-          0
-        ) / 3,
-    }))
+    .map((r) => ({ row: r, pressure: squadPressure(r.team.id) }))
     .sort((a, b) => b.pressure - a.pressure)[0];
 
   const mostBullish = [...SENTIMENT].sort((a, b) => b.score - a.score)[0];

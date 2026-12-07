@@ -17,6 +17,20 @@ const TIER_STYLE: Record<string, { tone: "good" | "info" | "warn" | "neutral"; b
   LEAN: { tone: "warn", bar: "from-amber-400 to-amber-400/40" },
 };
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Format a YYYY-MM-DD fixture date without touching the runtime timezone.
+ * `toLocaleDateString` on a UTC timestamp renders in the server's local zone,
+ * which shifted every matchday by a day on UTC builds.
+ */
+function formatUtcDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${WEEKDAYS[day]} ${d} ${MONTHS[m - 1]}`;
+}
+
 function formChips(form: ("W" | "D" | "L")[]) {
   return (
     <span className="flex gap-[3px]">
@@ -95,7 +109,7 @@ export function MatchCard({
           {/* header */}
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-white/6 px-3.5 py-2">
             <span className="num text-[10.5px] font-semibold text-mist-400">
-              M{fixture.md} · {new Date(fixture.date + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · {fixture.kickoffUtc} UTC
+              M{fixture.md} · {formatUtcDate(fixture.date)} · {fixture.kickoffUtc} UTC
             </span>
             <span className="rounded bg-white/6 px-1.5 py-0.5 text-[9.5px] font-semibold text-mist-300">
               {fixture.venue}
@@ -200,8 +214,11 @@ export function MatchCard({
                     <Row label={`${away.code} rates`} value={`${xg.awayStrengths.attack.toFixed(2)} / ${xg.awayStrengths.defence.toFixed(2)}`}
                       hint={`${away.short}: attack ${xg.awayStrengths.attack.toFixed(2)}, defence ${xg.awayStrengths.defence.toFixed(2)}`} />
                     <Row label="Poisson mean" value={`${xg.home.toFixed(2)} – ${xg.away.toFixed(2)}`} />
-                    <Row label="Availability adj." value={`${pressureHome > 0.05 ? "−" : ""}${Math.round((1 - (1 - 0.28 * pressureHome)) * 100)}% / ${Math.round((1 - (1 - 0.28 * pressureAway)) * 100)}%`}
-                      hint="Share of expected goals removed by modelled squad pressure" />
+                    <Row
+                      label="Availability adj."
+                      value={`−${(0.28 * pressureHome * 100).toFixed(1)}% / −${(0.28 * pressureAway * 100).toFixed(1)}%`}
+                      hint="Expected goals removed by modelled squad pressure (home / away)"
+                    />
                     <Row label="Sentiment drift" value={`${sHome > 0 ? "+" : ""}${(sHome * 5).toFixed(1)}% / ${sAway > 0 ? "+" : ""}${(sAway * 5).toFixed(1)}%`} />
                   </ul>
                 </div>

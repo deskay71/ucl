@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { TABLE, PROJECTIONS, LEAGUE, ELO, AVG_GOALS_PER_MATCH } from "@/lib/model";
-import { INJURIES } from "@/data/injuries";
+import { INJURIES, squadPressure } from "@/data/injuries";
 import { DATA_META } from "@/data/ucl";
 import { Crest } from "@/components/Crest";
 import { SectionHeading, Tone, Meter } from "@/components/ui";
@@ -63,11 +63,7 @@ export default function StandingsPage() {
                 const pos = i + 1;
                 const b = band(pos);
                 const proj = PROJECTIONS.find((p) => p.teamId === r.team.id)!;
-                const pressure =
-                  INJURIES.filter((x) => x.teamId === r.team.id && x.status !== "returned").reduce(
-                    (s, x) => s + x.impact,
-                    0
-                  ) / 3;
+                const pressure = squadPressure(r.team.id);
                 const boundary = pos === 8 || pos === 24;
                 return (
                   <tr
