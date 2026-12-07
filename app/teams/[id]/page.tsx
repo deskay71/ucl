@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   TABLE, ELO, tableById, projectionById, attackRate, defenceRate,
-  analysisForTeam, pct, expectedGoals, AVG_GOALS_PER_TEAM,
+  fixturesForTeam, pct, expectedGoals, AVG_GOALS_PER_TEAM,
 } from "@/lib/model";
 import {
   INJURIES, injuriesFor, squadPressure, pressureLabel,
@@ -40,12 +40,15 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
 
   const row = tableById[id];
   const proj = projectionById[id];
-  const pressure = squadPressure(id);
+  const fixtures = fixturesForTeam(id);
+  const next = fixtures[0];
+  // Availability is read at the next fixture's date, so a club whose injuries
+  // are all due back before then is not shown as depleted.
+  const pressure = squadPressure(id, next?.fixture.date);
   const pl = pressureLabel(pressure);
   const sent = netSentiment(id);
   const injuries = injuriesFor(id);
   const stories = sentimentFor(id);
-  const next = analysisForTeam(id);
   const isHome = next?.fixture.home === id;
 
   const rank = TABLE.findIndex((r) => r.team.id === id) + 1;
@@ -232,6 +235,33 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
               </div>
             )}
           </section>
+
+          {fixtures.length > 1 && (
+            <section className="panel overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">
+                <h2 className="text-[13.5px] font-bold text-white">Remaining fixtures</h2>
+                <Tone tone="neutral" size="xs">{fixtures.length} priced</Tone>
+              </div>
+              <div className="divide-y divide-white/5">
+                {fixtures.slice(1).map((f) => {
+                  const home = f.fixture.home === id;
+                  return (
+                    <div key={f.fixture.id} className="flex items-center gap-2 px-4 py-1.5 text-[11.5px]">
+                      <span className="label-xs w-8">M{f.fixture.md}</span>
+                      <span className="num text-[10px] text-mist-500">{f.fixture.date.slice(5)}</span>
+                      <span className="min-w-0 flex-1 truncate font-semibold text-mist-200">
+                        {home ? "v" : "at"} {home ? f.away.short : f.home.short}
+                      </span>
+                      <span className="num text-[11px] font-bold text-mist-200">
+                        {pct(home ? f.homeWin : f.awayWin)}
+                      </span>
+                      <span className="text-[9.5px] text-mist-500">win</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           <section className="panel overflow-hidden">
             <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">

@@ -149,9 +149,13 @@ const RATES: Record<string, Rates> = (() => {
 export const attackRate = (id: string) => RATES[id]?.att ?? 1;
 export const defenceRate = (id: string) => RATES[id]?.def ?? 1;
 
-/** Availability multiplier: a squad missing 45% of its value scores less, concedes more. */
-export function availabilityFactor(teamId: string): number {
-  return 1 - 0.28 * squadPressure(teamId);
+/**
+ * Availability multiplier: a squad missing 45% of its value scores less, concedes
+ * more. Pass `asOf` (a fixture date) to use only the absences still expected to
+ * be active on that date — the compiled board is a matchday-6 snapshot.
+ */
+export function availabilityFactor(teamId: string, asOf?: string): number {
+  return 1 - 0.28 * squadPressure(teamId, asOf);
 }
 
 export type Strength = { elo: number; attack: number; defence: number; pressure: number; sentiment: number };
@@ -229,8 +233,8 @@ export function expectedGoals(fixture: Fixture): XG {
     defA: defenceRate(away),
     pHome: eloWinProb(home, away),
     avgPerTeam: AVG_GOALS_PER_TEAM,
-    availH: availabilityFactor(home),
-    availA: availabilityFactor(away),
+    availH: availabilityFactor(home, fixture.date),
+    availA: availabilityFactor(away, fixture.date),
     sentiH: netSentiment(home),
     sentiA: netSentiment(away),
   });
@@ -417,6 +421,11 @@ export type MatchAnalysis = {
   awayWin: number;
   confidence: number;
   tier: string;
+  /**
+   * Squad pressure at the fixture date, 0 (full strength) to 1 (crisis).
+   * Higher is worse for that club — it is the input to the xG multiplier, not
+   * the multiplier itself.
+   */
   availability: { home: number; away: number };
   sentiment: { home: number; away: number };
   scorelines: { s: string; p: number }[];
@@ -450,8 +459,10 @@ export function analyse(fixture: Fixture): MatchAnalysis {
   const spread = Math.max(homeWin, draw, awayWin);
   const confidence = Math.round(Math.min(92, Math.max(34, spread * 100 + 8)));
 
-  const pressureH = squadPressure(fixture.home);
-  const pressureA = squadPressure(fixture.away);
+  // Squad pressure, read at the fixture's own date so later fixtures do not
+  // inherit absences that will have cleared.
+  const pressureH = squadPressure(fixture.home, fixture.date);
+  const pressureA = squadPressure(fixture.away, fixture.date);
 
   // Trap logic: a heavyweight priced short who is badly depleted, or whose
   // opponent is in far better form.
@@ -486,11 +497,64 @@ export function analyse(fixture: Fixture): MatchAnalysis {
   };
 }
 
+/**
+ * Every remaining fixture on the calendar, priced with the same pipeline.
+ *
+ * MD6 is the immediate card; MD7 and MD8 are the rest of the league phase. They
+ * are priced at their own future dates, so an injury with a published return
+ * date is wound down rather than treated as still active in January.
+ */
+export const UPCOMING: Fixture[] = [...MD6, ...MD7, ...MD8];
+
+export const UPCOMING_ANALYSES: MatchAnalysis[] = UPCOMING.map(analyse);
+
+/** The card, highest edge first — the league phase's next matchday. */
 export const ANALYSES: MatchAnalysis[] = MD6.map(analyse).sort(
   (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
 );
 
-export const analysisForTeam = (teamId: string) => ANALYSES.find((a) => a.fixture.home === teamId || a.fixture.away === teamId);
+/** Grouped by matchday, each already edge-sorted. Used by the fixture board. */
+export const ANALYSES_BY_MD: Record<number, MatchAnalysis[]> = {
+  6: ANALYSES,
+  7: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 7).sort(
+    (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
+  ),
+  8: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 8).sort(
+    (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
+  ),
+};
+
+export const MATCHDAYS = [6, 7, 8] as const;
+
+/**
+ * A club's next fixture, chronologically.
+ *
+ * `analysisForTeam` used to search MD6 only, so a club eliminated from the
+ * immediate card had no "next match" anywhere on the site. This walks the whole
+ * remaining calendar in kick-off order.
+ */
+export function nextFixtureFor(teamId: string): MatchAnalysis | undefined {
+  return UPCOMING_ANALYSES.filter(
+    (a) => a.fixture.home === teamId || a.fixture.away === teamId
+  ).sort(
+    (a, b) =>
+      (a.fixture.date + a.fixture.kickoffUtc).localeCompare(b.fixture.date + b.fixture.kickoffUtc)
+  )[0];
+}
+
+/** All remaining fixtures for a club, in kick-off order. */
+export function fixturesForTeam(teamId: string): MatchAnalysis[] {
+  return UPCOMING_ANALYSES.filter(
+    (a) => a.fixture.home === teamId || a.fixture.away === teamId
+  ).sort(
+    (a, b) =>
+      (a.fixture.date + a.fixture.kickoffUtc).localeCompare(b.fixture.date + b.fixture.kickoffUtc)
+  );
+}
+
+/** Kept for the matchday-6 card; prefer nextFixtureFor for "next match". */
+export const analysisForTeam = (teamId: string) =>
+  ANALYSES.find((a) => a.fixture.home === teamId || a.fixture.away === teamId);
 
 function formPoints(form: ("W" | "D" | "L")[]): number {
   return form.reduce((s, f) => s + (f === "W" ? 3 : f === "D" ? 1 : 0), 0);
