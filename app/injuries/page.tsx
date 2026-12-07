@@ -44,7 +44,7 @@ export default function InjuriesPage() {
       <SectionHeading
         eyebrow="Pre-matchday 6 · compiled 4–7 Dec 2026"
         title="Availability board"
-        sub={`${active.length} live flags across ${pressureRanked.length} of 36 clubs. Each record carries a modelled impact weight (0–1) that feeds directly into expected goals on the terminal — a club at 45% squad pressure loses roughly 12% of its attacking mean and concedes slightly more.`}
+        sub={`${INJURIES.length} records — ${active.length} live flags across ${pressureRanked.length} of 36 clubs, plus ${INJURIES.length - active.length} players back available. Each record carries a modelled impact weight (0–1) that feeds directly into expected goals on the terminal — a club at 45% squad pressure loses roughly 12% of its attacking mean and concedes slightly more.`}
         right={
           <div className="flex gap-1.5">
             <Tone tone="bad" size="xs">{INJURIES.filter((i) => i.status === "out").length} out</Tone>

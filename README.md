@@ -13,12 +13,13 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 
 | Page | Purpose |
 | --- | --- |
-| `/` | Ranked matchday 6 card, pre-stake delta feed, KPI strip, results-vs-model diagnostic |
+| `/` | Ranked matchday 6 card, pre-stake delta feed, KPI strip, results-vs-predictions scorecard |
 | `/standings` | Verified league table (MD1–5) + 4,000-run Monte Carlo qualification projections |
 | `/teams` | Index of all 36 clubs with Elo, attack/defence rates, availability, projections |
 | `/teams/[id]` | Per-club match log, goals chart, availability, sentiment, MD6 model output |
 | `/injuries` | Full availability board grouped by status, with modelled impact weights |
 | `/sentiment` | Scored, weighted pre-matchday 6 story feed |
+| `/results` | All 90 completed matches + walk-forward backtest grading the model's own picks |
 | `/model` | Methodology, provenance, worked example and limitations |
 | `/api/card` | JSON snapshot: table, ranked card, probabilities, projections |
 
@@ -53,6 +54,19 @@ Real, hand-verified and cited in-app.
   market match sheets).
 - **Sentiment:** ~45 real published headlines about the current campaign, each scored and weighted.
 
+## The backtest
+
+`lib/backtest.ts` re-prices matchdays 3–5 using a model refitted **only** on results
+available before each matchday kicked off — ratings, attack/defence rates and the league
+scoring environment all rebuilt from the truncated set. It takes the same pick the live
+card would take and grades it against what happened: **34/54 (63.0%) against 65.4%
+expected**, a calibration gap of −1.3 on 54 picks.
+
+Availability and sentiment are deliberately switched off: the compiled injury and headline
+boards describe matchday 6, so using them to grade MD3 would leak the future backwards.
+`npm run verify:backtest` pins that gate — the same fixture priced alone or inside the
+full walk must produce an identical pick.
+
 ## Honest limitations
 
 - Prices are **model-estimated**, not live bookmaker quotes. There are no affiliate links and no
@@ -70,7 +84,8 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # production build
 npx tsc --noEmit   # types
-npm run verify     # re-reconcile the result set against the official table
+npm run verify            # re-reconcile the result set against the official table
+npm run verify:backtest   # assert the backtest never sees the matchday it prices
 ```
 
 ## Stack

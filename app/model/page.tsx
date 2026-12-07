@@ -18,7 +18,7 @@ const STEPS = [
     n: "01",
     title: "Strength via Elo, seeded from UEFA coefficients",
     body:
-      "Every club starts at a rating mapped from its 2026 UEFA coefficient (roughly 38 → 138 becomes 1500 → 1650), so five matches do not erase pedigree. Each of the 90 completed matches updates both ratings with K = 24 and a margin multiplier of log(|GD| + 1) + 1, meaning a 9-1 win moves a rating far more than a 1-0.",
+      "Every club starts at a rating mapped from its 2026 UEFA coefficient (coefficient ÷ 140 × 200 + 1450, so a 38 starts at 1504 and a 138 at 1647), so five matches do not erase pedigree. Each of the 90 completed matches updates both ratings with K = 24 and a margin multiplier of log(|GD| + 1) + 1, meaning a 9-1 win moves a rating far more than a 1-0.",
   },
   {
     n: "02",
@@ -61,6 +61,12 @@ const STEPS = [
     title: "Monte Carlo qualification",
     body:
       "4,000 simulated seasons over the remaining 54 fixtures (MD6–8) with a fixed seed. Each simulated table is sorted on points, then goal difference, then goals scored, and the finishing band (1–8, 9–24, 25–36) is tallied per club.",
+  },
+  {
+    n: "09",
+    title: "Walk-forward backtest",
+    body:
+      "Matchdays 3–5 are re-priced by a model refitted on only the results available before each kicked off — ratings, rates and the league environment all rebuilt from scratch — then graded against what happened. Availability and sentiment are switched off, because the compiled boards describe matchday 6 and would leak the future backwards. 54 picks, 63.0% hit against 65.4% expected. Full scorecard on /results.",
   },
 ];
 

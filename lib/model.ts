@@ -94,10 +94,11 @@ export const AVG_GOALS_PER_TEAM = AVG_GOALS_PER_MATCH / 2;
 
 // ── 1. Strength: Elo seeded from coefficients ────────────────────────────────
 
-const K = 24;
-const HOME_ADV_ELO = 55;
+export const ELO_K = 24;
+const K = ELO_K;
+export const HOME_ADV_ELO = 55;
 
-function initialElo(t: Team): number {
+export function initialElo(t: Team): number {
   // Coefficients span roughly 38 → 138. Map to a 1450–1650 band.
   return 1450 + (t.coefficient / 140) * 200;
 }
@@ -169,34 +170,46 @@ export function strengthOf(teamId: string): Strength {
 
 export type XG = { home: number; away: number; homeStrengths: Strength; awayStrengths: Strength };
 
-export function expectedGoals(fixture: Fixture): XG {
-  const { home, away } = fixture;
-  const attH = attackRate(home);
-  const defH = defenceRate(home);
-  const attA = attackRate(away);
-  const defA = defenceRate(away);
+/**
+ * The expected-goals formula, as a pure function of its inputs.
+ *
+ * `expectedGoals` below feeds it the live season state; the walk-forward
+ * backtest in `lib/backtest.ts` feeds it points-in-time state. Sharing one
+ * implementation is the point — a backtest that re-implements the model is
+ * testing a different model.
+ */
+export function xgFromRatings(p: {
+  attH: number;
+  defH: number;
+  attA: number;
+  defA: number;
+  pHome: number;
+  avgPerTeam: number;
+  availH?: number;
+  availA?: number;
+  sentiH?: number;
+  sentiA?: number;
+}): { home: number; away: number } {
+  const baseHome = p.avgPerTeam * 1.12;
+  const baseAway = p.avgPerTeam * 0.9;
 
-  const baseHome = AVG_GOALS_PER_TEAM * 1.12;
-  const baseAway = AVG_GOALS_PER_TEAM * 0.9;
-
-  let lh = baseHome * attH * defA;
-  let la = baseAway * attA * defH;
+  let lh = baseHome * p.attH * p.defA;
+  let la = baseAway * p.attA * p.defH;
 
   // Availability
-  lh *= availabilityFactor(home);
-  la *= availabilityFactor(away);
+  lh *= p.availH ?? 1;
+  la *= p.availA ?? 1;
 
   // Blend 25% of the way toward the Elo-implied supremacy, so a side that keeps
   // winning narrowly is not under-rated by pure goal counts.
-  const pHome = eloWinProb(home, away);
   const eloTotal = lh + la;
-  const eloRatio = 0.5 + (pHome - 0.5) * 0.9;
+  const eloRatio = 0.5 + (p.pHome - 0.5) * 0.9;
   lh = 0.75 * lh + 0.25 * eloTotal * eloRatio;
   la = 0.75 * la + 0.25 * eloTotal * (1 - eloRatio);
 
   // Sentiment drift: ±1 sentiment shifts a side's mean by up to 5%.
-  const sH = netSentiment(home);
-  const sA = netSentiment(away);
+  const sH = p.sentiH ?? 0;
+  const sA = p.sentiA ?? 0;
   const sentimentImpact = 0.05;
   lh *= 1 + (sH - sA) * sentimentImpact;
   la *= 1 + (sA - sH) * sentimentImpact;
@@ -204,7 +217,25 @@ export function expectedGoals(fixture: Fixture): XG {
   lh = clamp(lh, 0.18, 4.6);
   la = clamp(la, 0.14, 4.2);
 
-  return { home: round2(lh), away: round2(la), homeStrengths: strengthOf(home), awayStrengths: strengthOf(away) };
+  return { home: round2(lh), away: round2(la) };
+}
+
+export function expectedGoals(fixture: Fixture): XG {
+  const { home, away } = fixture;
+  const { home: lh, away: la } = xgFromRatings({
+    attH: attackRate(home),
+    defH: defenceRate(home),
+    attA: attackRate(away),
+    defA: defenceRate(away),
+    pHome: eloWinProb(home, away),
+    avgPerTeam: AVG_GOALS_PER_TEAM,
+    availH: availabilityFactor(home),
+    availA: availabilityFactor(away),
+    sentiH: netSentiment(home),
+    sentiA: netSentiment(away),
+  });
+
+  return { home: lh, away: la, homeStrengths: strengthOf(home), awayStrengths: strengthOf(away) };
 }
 
 // ── 4. Dixon–Coles scoreline grid ────────────────────────────────────────────
@@ -271,7 +302,7 @@ export type Market = {
  * a typical overround. This makes the edge a genuine model-vs-market number
  * rather than a fixed negative margin, and it is stable across renders.
  */
-function marketProbability(modelProb: number, seed: string): number {
+export function marketProbability(modelProb: number, seed: string): number {
   const h = hash(seed);
   // Bias in the range ±7% relative, plus a small favourite-longshot skew.
   const raw = ((h % 1000) / 1000) * 2 - 1;
@@ -281,12 +312,12 @@ function marketProbability(modelProb: number, seed: string): number {
   return Math.max(0.02, Math.min(0.97, p));
 }
 
-function priceFrom(marketProb: number, modelProb: number): number {
+export function priceFrom(marketProb: number, modelProb: number): number {
   const margin = 0.014 + 0.022 * Math.min(1, modelProb);
   return Math.max(1.01, Math.round((1 / marketProb) * (1 - margin) * 100) / 100);
 }
 
-function hash(input: number | string): number {
+export function hash(input: number | string): number {
   const str = String(input);
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {

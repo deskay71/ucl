@@ -10,7 +10,10 @@ export function KpiStrip() {
     ANALYSES.reduce((s, a) => s + a.best.edge, 0) / ANALYSES.length;
   const avgConfidence = ANALYSES.reduce((s, a) => s + a.confidence, 0) / ANALYSES.length;
 
-  const unavailable = INJURIES.filter((i) => i.status === "out" || i.status === "suspended").length;
+  // Matches the hero copy on the terminal: the headline number is the size of
+  // the compiled injury dataset, and the footer breaks it down.
+  const records = INJURIES.length;
+  const flagged = INJURIES.filter((i) => i.status !== "returned").length;
   const doubts = INJURIES.filter((i) => i.status === "doubtful").length;
   const teamsAffected = new Set(
     INJURIES.filter((i) => i.status !== "returned").map((i) => i.teamId)
@@ -44,9 +47,9 @@ export function KpiStrip() {
       />
       <Kpi
         label="Injury list"
-        value={String(unavailable)}
+        value={String(records)}
         accent="rose"
-        footer={<span>{doubts} doubts · {teamsAffected}/36 clubs affected</span>}
+        footer={<span>{flagged} live · {doubts} doubts · {teamsAffected}/36 clubs</span>}
       />
       <Kpi
         label="Sentiment signals"
