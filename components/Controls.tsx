@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { MatchAnalysis } from "@/lib/model";
+import { MATCHDAYS, type MatchAnalysis } from "@/lib/model";
 import { MatchCard } from "./MatchCard";
 import { Empty, Tone } from "./ui";
 
@@ -21,14 +21,34 @@ const GROUPS = [
   { id: "defence", label: "Clean sheets" },
 ] as const;
 
-export function Controls({ analyses }: { analyses: MatchAnalysis[] }) {
+const MD_LABELS: Record<number, string> = {
+  6: "MD6",
+  7: "MD7",
+  8: "MD8",
+};
+
+export function Controls({
+  analyses,
+  byMatchday,
+}: {
+  analyses: MatchAnalysis[];
+  /**
+   * The same fixtures bucketed by matchday. When supplied, the board gains a
+   * matchday selector so January fixtures are readable today instead of only
+   * once matchday 6 has been played.
+   */
+  byMatchday?: Record<number, MatchAnalysis[]>;
+}) {
+  const [md, setMd] = useState<number>(6);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("all");
   const [sort, setSort] = useState<"edge" | "confidence" | "kickoff">("edge");
   const [query, setQuery] = useState("");
 
+  const scope = byMatchday?.[md] ?? analyses;
+
   const visible = useMemo(() => {
-    let rows = [...analyses];
+    let rows = [...scope];
     if (filter === "value") rows = rows.filter((a) => a.best.edge > 0);
     else {
       const min = FILTERS.find((f) => f.id === filter)?.min ?? 0;
@@ -50,18 +70,50 @@ export function Controls({ analyses }: { analyses: MatchAnalysis[] }) {
       );
     else rows.sort((a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence);
     return rows;
-  }, [analyses, filter, sort, query]);
+  }, [scope, filter, sort, query]);
 
   const counts = {
-    all: analyses.length,
-    elite: analyses.filter((a) => a.confidence >= 68).length,
-    conviction: analyses.filter((a) => a.confidence >= 60).length,
-    solid: analyses.filter((a) => a.confidence >= 52).length,
-    value: analyses.filter((a) => a.best.edge > 0).length,
+    all: scope.length,
+    elite: scope.filter((a) => a.confidence >= 68).length,
+    conviction: scope.filter((a) => a.confidence >= 60).length,
+    solid: scope.filter((a) => a.confidence >= 52).length,
+    value: scope.filter((a) => a.best.edge > 0).length,
   };
 
   return (
     <div>
+      {byMatchday ? (
+        <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+          <span className="label-xs mr-1">Matchday</span>
+          {MATCHDAYS.map((m) => {
+            const list = byMatchday[m] ?? [];
+            const on = md === m;
+            return (
+              <button
+                key={m}
+                onClick={() => setMd(m)}
+                className={
+                  "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors " +
+                  (on
+                    ? "border-teal-400/40 bg-teal-400/12 text-teal-400"
+                    : "border-white/8 bg-white/[0.025] text-mist-300 hover:border-white/15 hover:text-white")
+                }
+              >
+                {MD_LABELS[m]}
+                <span className="num rounded bg-black/30 px-1 text-[9.5px] text-mist-400">{list.length}</span>
+              </button>
+            );
+          })}
+          <span className="ml-1 text-[10.5px] text-mist-500">
+            {md === 6
+              ? "8–9 Dec 2026 · the immediate card"
+              : md === 7
+                ? "19–20 Jan 2027 · priced at the fixture date, not at the matchday-6 squad snapshot"
+                : "27 Jan 2027 · final league-phase round"}
+          </span>
+        </div>
+      ) : null}
+
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1">
           {FILTERS.map((f) => (
@@ -143,7 +195,7 @@ export function Controls({ analyses }: { analyses: MatchAnalysis[] }) {
           <Empty>No fixtures match that filter. Try “All fixtures”.</Empty>
         ) : (
           visible.map((a) => (
-            <MatchCard key={a.fixture.id} analysis={a} rank={analyses.indexOf(a) + 1} marketGroup={group} />
+            <MatchCard key={a.fixture.id} analysis={a} rank={scope.indexOf(a) + 1} marketGroup={group} />
           ))
         )}
       </div>

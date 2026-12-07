@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { INJURIES, squadPressure, pressureLabel, type Injury } from "@/data/injuries";
-import { tableById, analysisForTeam, pct } from "@/lib/model";
+import { tableById, nextFixtureFor, pct } from "@/lib/model";
 import { TEAMS, teamById } from "@/data/ucl";
 import { Crest } from "@/components/Crest";
 import { Meter, SectionHeading, Tone } from "@/components/ui";
@@ -71,7 +71,7 @@ export default function InjuriesPage() {
                 <div className="divide-y divide-white/5">
                   {group.items.map((i) => {
                     const team = teamById[i.teamId];
-                    const next = analysisForTeam(i.teamId);
+                    const next = nextFixtureFor(i.teamId);
                     return (
                       <div key={`${i.teamId}-${i.player}`} className="flex items-start gap-2.5 px-4 py-2">
                         <Crest team={team} size={22} />
@@ -92,7 +92,7 @@ export default function InjuriesPage() {
                             {next && (
                               <>
                                 <span>·</span>
-                                <span>MD6 {next.fixture.home === i.teamId ? `v ${next.away.short}` : `at ${next.home.short}`}</span>
+                                <span>MD{next.fixture.md} {next.fixture.home === i.teamId ? `v ${next.away.short}` : `at ${next.home.short}`}</span>
                               </>
                             )}
                           </div>

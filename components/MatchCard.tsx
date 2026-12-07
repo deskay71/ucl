@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { MatchAnalysis } from "@/lib/model";
 import { pct, projectionById, tableById } from "@/lib/model";
-import { injuriesFor, pressureLabel, squadPressure } from "@/data/injuries";
+import { impactAt, injuriesFor, pressureLabel, squadPressure } from "@/data/injuries";
 import { CATEGORY_META, netSentiment, sentimentFor } from "@/data/sentiment";
 import type { Team } from "@/data/ucl";
 import { formatUtcDate } from "@/lib/fixtures";
@@ -65,16 +65,22 @@ export function MatchCard({
   const dogTeam = favHome ? away : home;
   const favTeam = favHome ? home : away;
 
-  const pressureHome = squadPressure(home.id);
-  const pressureAway = squadPressure(away.id);
+  // Availability is evaluated at this fixture's date, not at the day the team
+  // news was published: a player with a 13 December return date no longer counts
+  // against Real Madrid in January.
+  const asOf = analysis.fixture.date;
+  const pressureHome = squadPressure(home.id, asOf);
+  const pressureAway = squadPressure(away.id, asOf);
   const labelHome = pressureLabel(pressureHome);
   const labelAway = pressureLabel(pressureAway);
 
   const sHome = netSentiment(home.id);
   const sAway = netSentiment(away.id);
 
-  const injuriesH = injuriesFor(home.id);
-  const injuriesA = injuriesFor(away.id);
+  const activeInjuries = (teamId: string) =>
+    injuriesFor(teamId).filter((i) => i.status === "returned" || impactAt(i, asOf) > 0);
+  const injuriesH = activeInjuries(home.id);
+  const injuriesA = activeInjuries(away.id);
 
   const projHome = projectionById[home.id];
   const projAway = projectionById[away.id];

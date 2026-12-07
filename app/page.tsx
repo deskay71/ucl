@@ -1,5 +1,13 @@
 import Link from "next/link";
-import { ANALYSES, LEAGUE, TABLE, PROJECTIONS, AVG_GOALS_PER_MATCH, SEASON_SIMULATION } from "@/lib/model";
+import {
+  ANALYSES,
+  ANALYSES_BY_MD,
+  LEAGUE,
+  TABLE,
+  PROJECTIONS,
+  AVG_GOALS_PER_MATCH,
+  SEASON_SIMULATION,
+} from "@/lib/model";
 import { simulateTournament, nameOf } from "@/lib/knockout";
 import { INJURIES, squadPressure } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
@@ -7,6 +15,7 @@ import { DATA_META, MD6 } from "@/data/ucl";
 import { KpiStrip } from "@/components/KpiStrip";
 import { Movers } from "@/components/Movers";
 import { Controls } from "@/components/Controls";
+import { UpcomingBoard } from "@/components/UpcomingBoard";
 import { Scorecard } from "@/components/Scorecard";
 import { DataNotice } from "@/components/DataNotice";
 import { Tone } from "@/components/ui";
@@ -223,11 +232,12 @@ export default function Home() {
           <div>
             <div className="label-xs mb-1.5 text-teal-400">Ranked card · highest edge first</div>
             <h2 className="text-[21px] font-bold tracking-tight text-white">
-              Every matchday 6 fixture, fully decomposed
+              Every remaining fixture, fully decomposed
             </h2>
             <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-mist-400">
-              Open any fixture to see its Elo ratings, attack/defence multipliers, availability adjustment,
-              scoreline grid, market board and the sentiment stories attached to both clubs.
+              Matchdays 6, 7 and 8 — 54 fixtures, each priced at its own date. Open any fixture to see its Elo
+              ratings, attack/defence multipliers, availability adjustment, scoreline grid, market board and the
+              sentiment stories attached to both clubs.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -235,8 +245,10 @@ export default function Home() {
             <Tone tone="neutral" size="xs">90 matches modelled</Tone>
           </div>
         </div>
-        <Controls analyses={ANALYSES} />
+        <Controls analyses={ANALYSES} byMatchday={ANALYSES_BY_MD} />
       </section>
+
+      <UpcomingBoard />
 
       <Scorecard />
 

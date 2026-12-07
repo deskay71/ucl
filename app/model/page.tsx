@@ -36,7 +36,7 @@ const STEPS = [
     n: "04",
     title: "Availability adjustment",
     body:
-      "Squad pressure is the sum of modelled injury impacts divided by 4 and capped at 100%. Expected goals are multiplied by 1 − 0.28 × pressure. Doubts carry half weight; returned players carry none. A club in crisis loses up to 28% of its attacking mean.",
+      "Squad pressure is the sum of modelled injury impacts divided by 4 and capped at 100%. Expected goals are multiplied by 1 − 0.28 × pressure. Doubts carry half weight; returned players carry none. A club in crisis loses up to 28% of its attacking mean. Pressure is read at the fixture's own date: a player with a published return date keeps full weight until that date, drops to a quarter for four weeks, then to zero, so a January fixture is not priced with December's absentees.",
   },
   {
     n: "05",
@@ -128,7 +128,7 @@ export default function ModelPage() {
                 <Step label="Elo after MD5" value={`${Math.round(ELO[sample.home.id])} v ${Math.round(ELO[sample.away.id])}`} note="Seeded from coefficients, updated across 5 matches each." />
                 <Step label="Attack rates" value={`${sample.xg.homeStrengths.attack.toFixed(2)} v ${sample.xg.awayStrengths.attack.toFixed(2)}`} note="Goals scored per game ÷ league mean, shrunk 72%." />
                 <Step label="Defence rates" value={`${sample.xg.homeStrengths.defence.toFixed(2)} v ${sample.xg.awayStrengths.defence.toFixed(2)}`} note="Goals conceded per game ÷ league mean, shrunk 72%." />
-                <Step label="Availability" value={`${Math.round(sample.availability.home * 100)}% v ${Math.round(sample.availability.away * 100)}%`} note="Applied as a multiplier on expected goals." />
+                <Step label="Availability" value={`${Math.round(sample.availability.home * 100)}% v ${Math.round(sample.availability.away * 100)}%`} note="Squad pressure at the fixture date, then applied as an xG multiplier." />
                 <Step label="Sentiment" value={`${sample.sentiment.home.toFixed(2)} v ${sample.sentiment.away.toFixed(2)}`} note="Weighted net score → ±5% drift." />
                 <Step label="Expected goals" value={`${sample.xg.home.toFixed(2)} – ${sample.xg.away.toFixed(2)}`} note="The two Poisson means fed into the grid." />
                 <Step label="1X2" value={`${(sample.homeWin * 100).toFixed(0)}% / ${(sample.draw * 100).toFixed(0)}% / ${(sample.awayWin * 100).toFixed(0)}%`} note="Sums over the Dixon–Coles matrix." />
@@ -144,8 +144,8 @@ export default function ModelPage() {
             <div className="px-4 py-3">
               <dl className="grid gap-2.5 sm:grid-cols-2">
                 <Prov k="Results" v={`${ALL_RESULTS.length} matches (MD1–5)`} note="Reconstructed per club and reconciled line-by-line against the official table: every club's W-D-L, goals for and goals against match UEFA's published figures exactly." />
-                <Prov k="Remaining fixtures" v="54 matches (MD6–8)" note="Full fixture list with kick-off times, venues and referees." />
-                <Prov k="Availability" v={`${INJURIES.length} records`} note="Compiled from published team news and match sheets, 4–7 December 2026." />
+                <Prov k="Remaining fixtures" v="54 matches (MD6–8)" note="Full fixture list with kick-off times, venues and referees. All 54 are priced, each at its own date." />
+                <Prov k="Availability" v={`${INJURIES.length} records`} note="Compiled from published team news and match sheets, 4–7 December 2026, with published return dates used to wind records down over time." />
                 <Prov k="Sentiment" v={`${SENTIMENT.length} stories`} note="Real published headlines, manually scored for direction and confidence." />
                 <Prov k="Prices" v="Model-estimated" note="Not live bookmaker quotes. No affiliate links, no stake recommendations." />
                 <Prov k="Ratings seed" v="2026 UEFA coefficients" note="Used only as the starting point for Elo, never as a finished strength estimate." />

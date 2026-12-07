@@ -13,10 +13,10 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 
 | Page | Purpose |
 | --- | --- |
-| `/` | Ranked matchday 6 card, pre-stake delta feed, KPI strip, results-vs-predictions scorecard |
+| `/` | Ranked card for every remaining fixture (MD6–8, matchday selector), delta feed, KPI strip, results-vs-predictions scorecard |
 | `/standings` | Verified league table (MD1–5) + 4,000-run Monte Carlo qualification projections |
 | `/teams` | Index of all 36 clubs with Elo, attack/defence rates, availability, projections |
-| `/teams/[id]` | Per-club match log, goals chart, availability, sentiment, MD6 model output |
+| `/teams/[id]` | Per-club match log, goals chart, availability, sentiment, next fixture and all remaining matchdays |
 | `/injuries` | Full availability board grouped by status, with modelled impact weights |
 | `/sentiment` | Scored, weighted pre-matchday 6 story feed |
 | `/results` | All 90 completed matches + walk-forward backtest grading the model's own picks |
@@ -93,6 +93,34 @@ full walk must produce an identical pick.
 - MD1–5 pre-match probabilities were not archived, so the scorecard grades **model structure**
   against actual results rather than claiming a historical strike rate.
 
+## Every remaining fixture, not just the next one
+
+The terminal prices the whole forward calendar: 18 fixtures on each of matchdays 6, 7 and 8,
+54 in total, plus the simulated knockout rounds. A matchday selector on `/` switches the
+ranked board between them, and every club page lists all three of its remaining fixtures.
+
+The important part is *when* availability is read. The compiled team news is a matchday-6
+snapshot, so using it unchanged for a January fixture would have Real Madrid missing Mbappé,
+Konaté and Mendy on 19 January as well. Each injury record therefore carries an optional
+`etaDate`, and `impactAt(injury, asOf)` weights it by date:
+
+| Distance from the published return date | Weight |
+| --- | --- |
+| Still inside the ETA (`asOf ≤ etaDate`) | full modelled impact |
+| Up to 28 days past it | ×0.25 — back, not yet match-fit |
+| More than 28 days past it | 0 |
+
+Records with no firm return date keep their full weight; there is nothing to wind down.
+
+`expectedGoals` and `analyse` both pass `fixture.date` through, so the same club carries a
+different squad-pressure multiplier on 9 December and on 19 January. Real Madrid's
+availability goes from 33% pressure at Arsenal to 66% before the LASK fixture (Rodrygo and
+Asencio still out) and 0% by matchday 8, and the xG means move with it.
+
+Prices for matchdays 7 and 8 are less certain than matchday 6: they assume today's strength
+ratings, today's form and today's team news with only published return dates applied. That
+caveat is printed on the board itself.
+
 ## Running locally
 
 ```bash
@@ -103,6 +131,7 @@ npx tsc --noEmit   # types
 npm run verify            # re-reconcile the result set against the official table
 npm run verify:backtest   # assert the backtest never sees the matchday it prices
 npm run verify:knockout   # bracket arithmetic, monotonicity and reproducibility
+npm run verify:upcoming   # all 54 remaining fixtures priced, date-banded availability, next-fixture resolution
 ```
 
 ## Stack
