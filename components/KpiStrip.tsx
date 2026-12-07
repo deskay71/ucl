@@ -1,14 +1,17 @@
-import { ANALYSES, CARD_EDGE, LEAGUE, PROJECTIONS, TABLE } from "@/lib/model";
+import { ANALYSES, UPCOMING_ANALYSES, CARD_EDGE, LEAGUE, PROJECTIONS, TABLE } from "@/lib/model";
 import { INJURIES } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
 import { Tone } from "./ui";
 
 export function KpiStrip() {
-  const elite = ANALYSES.filter((a) => a.confidence >= 60).length;
-  const positiveEdge = ANALYSES.filter((a) => a.best.edge > 0).length;
+  const elite = UPCOMING_ANALYSES.filter((a) => a.confidence >= 60).length;
+  // Averaged over every remaining fixture, so the strip describes the whole
+  // forward calendar rather than the immediate card alone.
+  const positiveEdge = UPCOMING_ANALYSES.filter((a) => a.best.edge > 0).length;
   const avgEdge =
-    ANALYSES.reduce((s, a) => s + a.best.edge, 0) / ANALYSES.length;
-  const avgConfidence = ANALYSES.reduce((s, a) => s + a.confidence, 0) / ANALYSES.length;
+    UPCOMING_ANALYSES.reduce((s, a) => s + a.best.edge, 0) / UPCOMING_ANALYSES.length;
+  const avgConfidence =
+    UPCOMING_ANALYSES.reduce((s, a) => s + a.confidence, 0) / UPCOMING_ANALYSES.length;
 
   // Matches the hero copy on the terminal: the headline number is the size of
   // the compiled injury dataset, and the footer breaks it down.
@@ -28,9 +31,9 @@ export function KpiStrip() {
     <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-5">
       <Kpi
         label="Analysed fixtures"
-        value={String(ANALYSES.length)}
+        value={String(UPCOMING_ANALYSES.length)}
         accent="plain"
-        footer={<span>{elite} rated high conviction or better</span>}
+        footer={<span>{elite} rated high conviction or better, MD6–8</span>}
       />
       <Kpi
         label="Model avg. confidence"
