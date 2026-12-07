@@ -36,7 +36,7 @@ const STEPS = [
     n: "04",
     title: "Availability adjustment",
     body:
-      "Squad pressure is the sum of modelled injury impacts divided by 3 and capped at 100%. Expected goals are multiplied by 1 − 0.28 × pressure. Doubts carry half weight; returned players carry none. A club in crisis loses up to 28% of its attacking mean.",
+      "Squad pressure is the sum of modelled injury impacts divided by 4 and capped at 100%. Expected goals are multiplied by 1 − 0.28 × pressure. Doubts carry half weight; returned players carry none. A club in crisis loses up to 28% of its attacking mean.",
   },
   {
     n: "05",
