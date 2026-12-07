@@ -241,7 +241,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
               <div className="flex items-center gap-2 border-b border-white/8 px-4 py-2.5">
                 <h2 className="text-[13.5px] font-bold text-white">Forward calendar</h2>
                 <Tone tone="neutral" size="xs">{fixtures.length} priced</Tone>
-                <span className="ml-auto text-[10px] text-mist-500">win % · availability</span>
+                <span className="ml-auto text-[10px] text-mist-500">win % · squad pressure (own / opp)</span>
               </div>
               <div className="divide-y divide-white/5">
                 {fixtures.map((f) => {
@@ -257,17 +257,23 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
                       <span className="min-w-0 flex-1 truncate font-semibold text-mist-200">
                         {home ? "v" : "at"} {home ? f.away.short : f.home.short}
                       </span>
-                      <span className="num text-[9.5px] text-mist-500" title="Opponent squad pressure">
-                        {opp > 0.05 ? `opp ${Math.round(opp * 100)}%` : "opp full"}
-                      </span>
-                      <span
-                        className={"num w-10 text-right " + (own > 0.3 ? "text-rose-400" : "text-lime-400")}
-                        title="This club's own squad pressure at that fixture"
-                      >
-                        {Math.round(own * 100)}%
-                      </span>
-                      <span className="num w-9 text-right text-[11px] font-bold text-mist-200">
+                      <span className="num w-9 shrink-0 text-right text-[11px] font-bold text-mist-200">
                         {pct(home ? f.homeWin : f.awayWin)}
+                      </span>
+                      <span className="w-[86px] shrink-0 text-right text-[9.5px] leading-tight">
+                        <span
+                          className={own > 0.3 ? "num font-semibold text-rose-400" : "num text-lime-400/90"}
+                          title={`${team.short} squad pressure at this fixture`}
+                        >
+                          {Math.round(own * 100)}%
+                        </span>
+                        <span className="text-mist-600"> / </span>
+                        <span
+                          className="num text-mist-400"
+                          title={`${home ? f.away.short : f.home.short} squad pressure at this fixture`}
+                        >
+                          {Math.round(opp * 100)}%
+                        </span>
                       </span>
                     </div>
                   );
