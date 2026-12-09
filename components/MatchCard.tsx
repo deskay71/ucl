@@ -10,6 +10,7 @@ import type { Team } from "@/data/ucl";
 import { formatUtcDate } from "@/lib/fixtures";
 import { Crest } from "./Crest";
 import { Meter, Tone } from "./ui";
+import { SideStatBoard } from "./SideStats";
 
 const TIER_STYLE: Record<string, { tone: "good" | "info" | "warn" | "neutral"; bar: string }> = {
   "ELITE LOCK": { tone: "good", bar: "from-lime-400 to-teal-400" },
@@ -259,6 +260,19 @@ export function MatchCard({
                         {s.s} <span className="text-mist-500">{pct(s.p, 0)}</span>
                       </span>
                     ))}
+                  </div>
+
+                  {/* A different engine, fitted on a different dataset. Kept in
+                      its own block with its own validation badge so nothing here
+                      can be mistaken for a goals-model output. */}
+                  <div className="mt-3 border-t border-white/6 pt-2.5">
+                    <SideStatBoard
+                      homeId={home.id}
+                      awayId={away.id}
+                      homeName={home.short}
+                      awayName={away.short}
+                      compact
+                    />
                   </div>
                 </div>
               </div>

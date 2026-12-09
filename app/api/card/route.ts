@@ -12,6 +12,7 @@ import { TEAMS, MD6_NIGHT_ONE } from "@/data/ucl";
 import { GRADED, LIVE_TABLE, NIGHT, TONIGHT_CARD, TRENDS } from "@/lib/matchday";
 import { MARKET_STUDY } from "@/lib/backtest";
 import { simulateTournament } from "@/lib/knockout";
+import { SIDE_BACKTESTS, SIDE_META, sideMarketsFor } from "@/lib/side-stats";
 
 const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
 
@@ -23,6 +24,33 @@ const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
 export async function GET() {
   return NextResponse.json(
     {
+      // Side markets are a separate engine. They are reported with their own
+      // validation verdict so a consumer cannot mistake an untested market for
+      // a validated one.
+      sideMarkets: {
+        source: SIDE_META.source,
+        matches: SIDE_META.matches,
+        seasons: SIDE_META.seasons,
+        validation: Object.fromEntries(
+          Object.entries(SIDE_BACKTESTS).map(([k, v]) => [
+            k,
+            {
+              verdict: v.verdict,
+              skill: v.summary.skill,
+              calibrationGap: v.summary.calibrationGap,
+              seasonsWon: v.seasonsWon,
+              seasons: v.seasons.length,
+              note: v.verdictWhy,
+            },
+          ])
+        ),
+        fixtures: [...TONIGHT_CARD, ...UPCOMING_ANALYSES].slice(0, 12).map((a) => ({
+          matchday: a.fixture.md,
+          home: a.fixture.home,
+          away: a.fixture.away,
+          markets: sideMarketsFor(a.fixture.home, a.fixture.away),
+        })),
+      },
       meta: {
         season: "2026/27",
         competition: "UEFA Champions League",
