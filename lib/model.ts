@@ -26,7 +26,7 @@ import {
   type Result,
   type Team,
 } from "@/data/ucl";
-import { squadPressure, injuriesFor } from "@/data/injuries";
+import { squadPressure, injuriesFor, hasInjuryCoverage, INJURY_COVERAGE } from "@/data/injuries";
 import { netSentiment } from "@/data/sentiment";
 
 export type TableRow = {
@@ -172,11 +172,27 @@ export const attackRate = (id: string) => RATES[id]?.att ?? 1;
 export const defenceRate = (id: string) => RATES[id]?.def ?? 1;
 
 /**
+ * Mean availability across the clubs whose team news has actually been compiled.
+ * Used as the neutral value for clubs we have not researched — see
+ * `availabilityFactor`.
+ */
+const MEAN_COMPILED_AVAILABILITY =
+  INJURY_COVERAGE.reduce((sum, id) => sum + (1 - 0.28 * squadPressure(id)), 0) / INJURY_COVERAGE.length;
+
+/**
  * Availability multiplier: a squad missing 45% of its value scores less, concedes
  * more. Pass `asOf` (a fixture date) to use only the absences still expected to
  * be active on that date — the compiled board is a matchday-6 snapshot.
  */
 export function availabilityFactor(teamId: string, asOf?: string): number {
+  // A club we have not researched must not be handed a better availability
+  // number than a club we have. Before this guard, an uncompiled club scored a
+  // perfect 1.000 purely because nobody had looked, which is a free boost for
+  // being unresearched — Como sat third in the table with zero records and
+  // consequently won more simulated titles than any side actually rated above
+  // them. Uncompiled clubs now get the compiled average: not an invented
+  // injury, just a refusal to pay a bonus for missing information.
+  if (!hasInjuryCoverage(teamId)) return MEAN_COMPILED_AVAILABILITY;
   return 1 - 0.28 * squadPressure(teamId, asOf);
 }
 

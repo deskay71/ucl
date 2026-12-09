@@ -78,7 +78,20 @@ export const INJURIES: Injury[] = [
   { teamId: "LIV", player: "Giovanni Leoni", position: "DF", status: "out", issue: "Knee — building minutes with U21s", eta: "No return date", etaDate: null, impact: 0.25, starter: false, source: "Liverpool.com, 6 Dec" },
   { teamId: "LIV", player: "Conor Bradley", position: "DF", status: "out", issue: "Rehab — U21 minutes first", eta: "No return date", etaDate: null, impact: 0.2, starter: false, source: "Liverpool.com, 6 Dec" },
   { teamId: "LIV", player: "Alexis Mac Allister", position: "MF", status: "returned", issue: "League suspension only — free in UCL", eta: "Available", etaDate: null, impact: 0, starter: true, source: "Liverpool.com, 6 Dec" },
-  { teamId: "LIV", player: "Bradley Barcola", position: "FW", status: "returned", issue: "League suspension only — free in UCL", eta: "Available", etaDate: null, impact: 0, starter: true, source: "Liverpool.com, 6 Dec" },
+
+  // ── Paris Saint-Germain ───────────────────────────────────────────────────
+  // Added 9 Dec 2026. PSG had no records at all, which made the board read
+  // "Full strength" for a club that had lost both first-choice wingers to ACL
+  // tears. They already played MD6 (1-1 at Villa) with this squad, so these
+  // records affect MD7 (Como, 20 Jan) and MD8 (Galatasaray, 27 Jan).
+  // Both ACLs carry etaDate null: the published return is "season-ending" /
+  // 2027, and the date banding treats an open-ended absence as still out.
+  { teamId: "PSG", player: "Désiré Doué", position: "FW", status: "out", issue: "Ruptured right ACL — surgery late Dec", eta: "Season (2027)", etaDate: null, impact: 0.8, starter: true, source: "BBC Sport / AP, 22 Nov" },
+  { teamId: "PSG", player: "Khvicha Kvaratskhelia", position: "FW", status: "out", issue: "Ruptured right ACL (vs Barcelona, 20 Oct)", eta: "Season (2027)", etaDate: null, impact: 0.8, starter: true, source: "AP, 22 Nov" },
+  { teamId: "PSG", player: "Fabián Ruiz", position: "MF", status: "out", issue: "Left thigh muscle strain — individual programme", eta: "No return date", etaDate: null, impact: 0.45, starter: true, source: "PSG medical update, 4 Dec" },
+  { teamId: "PSG", player: "Alessandro Longoni", position: "GK", status: "out", issue: "Medical protocol", eta: "No return date", etaDate: null, impact: 0.15, starter: false, source: "PSG medical update, 4 Dec" },
+  { teamId: "PSG", player: "Ousmane Dembélé", position: "FW", status: "returned", issue: "Thigh tear (20 Oct) — started at Villa", eta: "Available", etaDate: null, impact: 0, starter: true, source: "Confirmed XI, 8 Dec" },
+  { teamId: "PSG", player: "Marquinhos", position: "DF", status: "returned", issue: "Thigh tear (20 Oct) — on the bench at Villa", eta: "Available", etaDate: null, impact: 0, starter: true, source: "Confirmed XI, 8 Dec" },
 
   // ── Porto ─────────────────────────────────────────────────────────────────
   { teamId: "POR", player: "Santiago Giménez", position: "FW", status: "doubtful", issue: "Ankle knock vs Santa Clara", eta: "Tests before Anfield", etaDate: null, impact: 0.6, starter: true, source: "Liverpool.com, 6 Dec" },
@@ -104,7 +117,27 @@ export const INJURIES: Injury[] = [
 
 export const injuriesFor = (teamId: string) => INJURIES.filter((i) => i.teamId === teamId);
 
-/** Availability pressure: 0 = full strength, 1 = decimated. Capped for readability. */
+/**
+ * Clubs whose availability has actually been compiled from published team news.
+ *
+ * This exists because "no records" and "no injuries" are different claims, and
+ * the model cannot tell them apart on its own. PSG sat on zero records for a
+ * month while missing both first-choice wingers to ACL tears, and every surface
+ * read that as "Full strength" — a false claim, not a neutral default. Anything
+ * outside this list is reported as NOT COMPILED rather than as fit.
+ */
+export const INJURY_COVERAGE: readonly string[] = [
+  "RMA", "ARS", "BAR", "MCI", "FCB", "LIV", "PSG", "POR", "INT", "BVB", "SLA",
+];
+
+export const hasInjuryCoverage = (teamId: string) => INJURY_COVERAGE.includes(teamId);
+
+/**
+ * Availability pressure: 0 = full strength, 1 = decimated. Capped for readability.
+ *
+ * Returns 0 for an uncompiled club only because the model needs a number; call
+ * `hasInjuryCoverage` before presenting that zero as fitness.
+ */
 export function squadPressure(teamId: string, asOf?: string): number {
   const list = injuriesFor(teamId).filter((i) => i.status !== "returned");
   const raw = list.reduce((sum, i) => sum + impactAt(i, asOf), 0);

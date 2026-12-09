@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { MatchAnalysis } from "@/lib/model";
 import { pct, projectionById, tableById } from "@/lib/model";
-import { impactAt, injuriesFor, pressureLabel, squadPressure } from "@/data/injuries";
+import { hasInjuryCoverage, impactAt, injuriesFor, pressureLabel, squadPressure } from "@/data/injuries";
 import { CATEGORY_META, netSentiment, sentimentFor } from "@/data/sentiment";
 import type { Team } from "@/data/ucl";
 import { formatUtcDate } from "@/lib/fixtures";
@@ -375,17 +375,32 @@ function AvailabilityBlock({
 }) {
   const out = injuries.filter((i) => i.status === "out" || i.status === "suspended");
   const doubts = injuries.filter((i) => i.status === "doubtful");
+  // "No records" is not "no injuries". A club we never compiled is shown as
+  // such rather than being handed a green tick it did not earn.
+  const covered = hasInjuryCoverage(team.id);
   return (
     <div className="mb-2 rounded-md bg-white/[0.025] px-2 py-1.5">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-semibold text-mist-200">{team.short}</span>
-        <Tone tone={label.tone as "good" | "bad" | "warn"} size="xs">{label.label}</Tone>
+        {covered ? (
+          <Tone tone={label.tone as "good" | "bad" | "warn"} size="xs">{label.label}</Tone>
+        ) : (
+          <Tone tone="neutral" size="xs">Not compiled</Tone>
+        )}
       </div>
       <div className="mt-1.5">
-        <Meter value={pressure} tone={pressure > 0.4 ? "rose" : pressure > 0.2 ? "amber" : "lime"} height={4} />
+        <Meter
+          value={covered ? pressure : 0}
+          tone={covered ? (pressure > 0.4 ? "rose" : pressure > 0.2 ? "amber" : "lime") : "violet"}
+          height={4}
+        />
       </div>
       <div className="mt-1 text-[10px] leading-snug text-mist-500">
-        {out.length === 0 && doubts.length === 0 ? (
+        {!covered ? (
+          <span className="text-amber-400/80">
+            No team news compiled for this club — absence is unknown, not assumed zero
+          </span>
+        ) : out.length === 0 && doubts.length === 0 ? (
           <span className="text-lime-400/80">No flagged absences</span>
         ) : (
           <>
