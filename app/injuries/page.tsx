@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { INJURIES, squadPressure, pressureLabel, type Injury } from "@/data/injuries";
+import { INJURIES, squadPressure, pressureLabel, hasInjuryCoverage, INJURY_COVERAGE, type Injury } from "@/data/injuries";
 import { tableById, nextFixtureFor, pct } from "@/lib/model";
 import { TEAMS, teamById } from "@/data/ucl";
 import { Crest } from "@/components/Crest";
@@ -9,7 +9,7 @@ import { Meter, SectionHeading, Tone } from "@/components/ui";
 export const metadata: Metadata = {
   title: "Injury & availability board · UCL Edge",
   description:
-    "Every published injury, suspension and eligibility flag across the 36 Champions League league-phase clubs ahead of matchday 6.",
+    "Every published injury, suspension and eligibility flag across the Champions League league-phase clubs, plus an explicit list of the clubs whose team news has not been compiled.",
 };
 
 const GROUP_ORDER: Injury["status"][] = ["out", "suspended", "ineligible", "doubtful", "returned"];
@@ -37,14 +37,19 @@ export default function InjuriesPage() {
     .filter((x) => x.injuries.length)
     .sort((a, b) => b.pressure - a.pressure);
 
+  // Clubs with no team news compiled. Named explicitly, because an empty list
+  // would otherwise read as "nobody is injured" — which is what happened with
+  // PSG while both their first-choice wingers were out with ACL tears.
+  const uncompiled = TEAMS.filter((t) => !hasInjuryCoverage(t.id));
+
   const mostValuableMissing = [...active].sort((a, b) => b.impact - a.impact).slice(0, 8);
 
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow="Pre-matchday 6 · compiled 4–7 Dec 2026"
+        eyebrow="Compiled 4–8 Dec 2026 · PSG added 9 Dec"
         title="Availability board"
-        sub={`${INJURIES.length} records — ${active.length} live flags across ${pressureRanked.length} of 36 clubs, plus ${INJURIES.length - active.length} players back available. Each record carries a modelled impact weight (0–1) that feeds directly into expected goals on the terminal — a club at 45% squad pressure loses roughly 12% of its attacking mean and concedes slightly more.`}
+        sub={`${INJURIES.length} records — ${active.length} live flags across ${pressureRanked.length} of 36 clubs, plus ${INJURIES.length - active.length} players back available. Each record carries a modelled impact weight (0–1) that feeds directly into expected goals on the terminal — a club at 45% squad pressure loses roughly 12% of its attacking mean and concedes slightly more. Team news is compiled for ${INJURY_COVERAGE.length} clubs; the other ${uncompiled.length} are listed below as not compiled rather than assumed fit.`}
         right={
           <div className="flex gap-1.5">
             <Tone tone="bad" size="xs">{INJURIES.filter((i) => i.status === "out").length} out</Tone>
@@ -180,6 +185,27 @@ export default function InjuriesPage() {
           </section>
         </div>
       </div>
+
+      <section className="panel px-4 py-3">
+        <h2 className="text-[13px] font-bold text-white">Clubs not yet compiled</h2>
+        <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
+          These {uncompiled.length} clubs have no team-news records in this dataset. That is a gap in
+          coverage, not evidence that the squad is fit — the model treats their availability as
+          unknown and marks them &ldquo;Not compiled&rdquo; wherever squad pressure is shown. They are
+          listed here so the gap is visible instead of looking like a clean bill of health.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {uncompiled.map((t) => (
+            <span
+              key={t.id}
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/8 bg-white/[0.02] px-1.5 py-1 text-[10.5px] text-mist-400"
+            >
+              <Crest team={t} size={14} />
+              {t.short}
+            </span>
+          ))}
+        </div>
+      </section>
 
       <p className="text-[10.5px] leading-relaxed text-mist-500">
         Availability data is compiled from published team news and match sheets. It cannot account for late
