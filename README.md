@@ -174,6 +174,46 @@ Deliberately excluded: corners, throw-ins, goal kicks, cards and fouls. The repo
 no per-match data for them, so any probability would be invented. An unvalidated number
 is worse than no number.
 
+## Corners, fouls and cards — a separate engine
+
+`/markets` adds three side-stat markets on top of the goals model, and leaves the goals
+model untouched. The dataset is **20,887 matches across 23 seasons** (2003/04–2025/26)
+involving the 36 clubs, ingested by `scripts/ingest-side-stats.py` from
+[football-data.co.uk](https://www.football-data.co.uk/) by way of a public mirror. Rows carry
+source attribution, competition and season, and are de-duplicated on
+(date, home, away, competition, season). Blank cells stay blank: a missing count is never
+written as zero, and the coverage counters are published so a thin market can say so.
+
+Each market is a multiplicative Poisson total (attack × defence, home and away means,
+recency-weighted, shrunk toward parity). The validation protocol is the part that matters:
+
+- **Walk-forward.** For each of the eight most recent seasons the model is refit on matches
+  strictly before it, then scored. A club's future never informs its past.
+- **Hyper-parameters chosen off-target.** Half-life and pooled-vs-home/away are selected on
+  an inner window of older seasons only. The published score is the untouched outer window.
+- **Baseline with no team information.** The fitted league mean applied to every match.
+  Anything that does not beat that is shown as a statistic and is not priced.
+
+Results of that protocol, which is why only one market carries a "validated" badge:
+
+| Market | Brier skill | Seasons won | Calibration | Bias | Verdict |
+|---|---|---|---|---|---|
+| Cards | +6.0% | 8/8 | 2.1 pts | −0.0 | **validated** |
+| Fouls | +12.2% | 8/8 | 9.9 pts | +1.7 | promising (runs high) |
+| Corners | −0.9% | 3/8 | 3.8 pts | +0.0 | not validated — statistic only |
+
+**SofaScore and Flashscore are not used.** Neither publishes a supported API. SofaScore's
+own FAQ states it cannot share API access because its data is licensed from Opta and Stats
+Perform, and both sites' terms prohibit automated collection, so building on their
+undocumented endpoints would breach those terms and break without notice. The publisher
+above is the one we are allowed to read, and it is credited on every surface that shows its
+numbers.
+
+`npm run verify:side-stats` runs 48 checks: row count against metadata, de-duplication,
+chronological order, real club ids, coverage floors, calibration-bin accounting, the
+verdict rule restated independently of the engine, probability integrity, and that clubs
+with thin history render **unavailable** rather than a league-average guess.
+
 ## Running locally
 
 ```bash

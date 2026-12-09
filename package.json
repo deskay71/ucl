@@ -12,7 +12,9 @@
     "verify:backtest": "tsx scripts/verify-backtest.ts",
     "verify:knockout": "tsx scripts/verify-knockout.ts",
     "verify:upcoming": "tsx scripts/verify-upcoming.ts",
-    "verify:live": "tsx scripts/verify-live.ts"
+    "verify:live": "tsx scripts/verify-live.ts",
+    "verify:side-stats": "tsx scripts/verify-side-stats.ts",
+    "ingest:side-stats": "python3 scripts/ingest-side-stats.py"
   },
   "dependencies": {
     "next": "16.5.0",
