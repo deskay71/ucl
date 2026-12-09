@@ -243,7 +243,7 @@ export default function Home() {
           </div>
           <div className="flex items-center gap-2">
             <Tone tone="neutral" size="xs">Avg {AVG_GOALS_PER_MATCH.toFixed(2)} goals</Tone>
-            <Tone tone="neutral" size="xs">90 matches modelled</Tone>
+            <Tone tone="neutral" size="xs">99 results modelled</Tone>
           </div>
         </div>
         <Controls analyses={ANALYSES} byMatchday={ANALYSES_BY_MD} />

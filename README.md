@@ -19,7 +19,8 @@ Live: deployable as-is to Vercel (`next build` → 45 prerendered routes).
 | `/teams/[id]` | Per-club match log, goals chart, availability, sentiment, next fixture and all remaining matchdays |
 | `/injuries` | Full availability board grouped by status, with modelled impact weights |
 | `/sentiment` | Scored, weighted pre-matchday 6 story feed |
-| `/results` | All 90 completed matches + walk-forward backtest grading the model's own picks |
+| `/live` | Matchday 6 in progress: night one graded, ratings refitted, tonight's nine re-priced, 30-market study |
+| `/results` | All 99 completed matches + walk-forward backtest grading the model's own picks |
 | `/knockout` | Simulated playoff → R16 → QF → SF → final bracket, with champion odds |
 | `/knockout/[id]` | A club's most likely route to the trophy, round by round |
 | `/model` | Methodology, provenance, worked example and limitations |
@@ -131,6 +132,48 @@ Prices for matchdays 7 and 8 are less certain than matchday 6: they assume today
 ratings, today's form and today's team news with only published return dates applied. That
 caveat is printed on the board itself.
 
+## The matchday in flight
+
+Matchday 6 is not a single event. Nine fixtures were played on 8 December and nine
+tonight, so on the evening of the second night the site would be wrong twice over if it
+kept serving a pre-matchday board and a complete-results page. `/live` models the real
+state:
+
+1. **Night one graded.** Each played fixture is settled against the pick the site
+   published before kick-off — the MD1–5 model, not a refit, so the grade is a fair test
+   of what a reader actually saw. The headline pick reads 6 of 9 against 6.8 expected,
+   with six upsets.
+2. **Coverage leg.** Alongside the edge-based pick, each graded row shows the likeliest
+   non-overlapping market on the same match. This is the direct answer to a night when
+   the favourites go 3 for 9: Bayern at 67% to beat Slavia missed, but a goals or
+   double-chance leg on the same match still landed.
+3. **Refit.** Elo, attack and defence are rebuilt on MD1–5 plus the nine night-one
+   results. Bayern drops 41 Elo points; Slavia gains the same.
+4. **Tonight re-priced.** The nine unplayed fixtures are priced off the refitted model.
+
+One honest caveat, printed on the page: because each club plays once per matchday, none
+of the 18 clubs that played last night appears tonight. The refit cannot move tonight's
+prices much — its real effect lands on matchday 7. The page says that rather than
+dressing up a rounding difference as an insight.
+
+## Markets beyond 1X2 and goals
+
+The market board now carries 30 settled markets, all from the same scoreline grid: draw
+no bet, double chance, no-draw, two extra handicap bands, team totals, win-to-nil, Asian
+handicap 0 and five correct scores. `npm run verify:live` re-settles 1,589 individual
+market outcomes across the 54 backtest fixtures and checks the probabilities against how
+often they actually landed.
+
+`/live` publishes the whole study — hit rate versus mean modelled probability, per
+market, with the calibration gap. The tightest are home win-to-nil (+0.3 pts), home
+clean sheet (−1.5) and away team under 2.5 (+2.0); the widest is "favourite or draw"
+on the away side (+13.7), which is the market that most directly profits from a night
+of upsets.
+
+Deliberately excluded: corners, throw-ins, goal kicks, cards and fouls. The repo holds
+no per-match data for them, so any probability would be invented. An unvalidated number
+is worse than no number.
+
 ## Running locally
 
 ```bash
@@ -142,6 +185,7 @@ npm run verify            # re-reconcile the result set against the official tab
 npm run verify:backtest   # assert the backtest never sees the matchday it prices
 npm run verify:knockout   # bracket arithmetic, monotonicity and reproducibility
 npm run verify:upcoming   # all 54 fixtures and all 36 club calendars priced, date-banded availability
+npm run verify:live       # in-progress matchday: split, grading, refit, tonight's card, market study
 ```
 
 ## Stack

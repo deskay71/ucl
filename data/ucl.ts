@@ -192,7 +192,34 @@ export const MD5: Result[] = [
   { md: 5, date: "2026-11-25", home: "FCB", away: "LIL", hg: 1, ag: 2 },
 ];
 
-export const ALL_RESULTS: Result[] = [...MD1, ...MD2, ...MD3, ...MD4, ...MD5];
+/**
+ * Matchday 6, first night — 8 December 2026.
+ *
+ * Nine of the eighteen MD6 fixtures. Scores confirmed against two independent
+ * published scoreboards (ESPN and Telecom Asia, both matched to UEFA's player-
+ * of-the-match list) on 9 December 2026.
+ *
+ * The other nine were still to kick off at the time of writing, so they stay in
+ * `MD6` below as scheduled fixtures. That split is what `lib/matchday.ts` uses
+ * to grade the first night and re-price the second.
+ */
+export const MD6_NIGHT_ONE: Result[] = [
+  { md: 6, date: "2026-12-08", home: "VIK", away: "FEY", hg: 3, ag: 2 },
+  { md: 6, date: "2026-12-08", home: "VIL", away: "SAB", hg: 4, ag: 2 },
+  { md: 6, date: "2026-12-08", home: "AEK", away: "GAL", hg: 3, ag: 3 },
+  { md: 6, date: "2026-12-08", home: "ROM", away: "SCP", hg: 0, ag: 0 },
+  { md: 6, date: "2026-12-08", home: "AVL", away: "PSG", hg: 1, ag: 1 },
+  { md: 6, date: "2026-12-08", home: "BAR", away: "MCI", hg: 2, ag: 1 },
+  { md: 6, date: "2026-12-08", home: "FCB", away: "SLA", hg: 3, ag: 5 },
+  { md: 6, date: "2026-12-08", home: "MUN", away: "RBL", hg: 1, ag: 1 },
+  { md: 6, date: "2026-12-08", home: "NAP", away: "CLU", hg: 2, ag: 1 },
+];
+
+/** Everything played so far: MD1–5 plus matchday 6 night one. */
+export const ALL_RESULTS: Result[] = [...MD1, ...MD2, ...MD3, ...MD4, ...MD5, ...MD6_NIGHT_ONE];
+
+/** Results completed before the currently in-flight matchday. */
+export const RESULTS_BEFORE_MD6: Result[] = [...MD1, ...MD2, ...MD3, ...MD4, ...MD5];
 
 export const RESULTS_BY_MD: Record<number, Result[]> = {
   1: MD1,
@@ -200,6 +227,7 @@ export const RESULTS_BY_MD: Record<number, Result[]> = {
   3: MD3,
   4: MD4,
   5: MD5,
+  6: MD6_NIGHT_ONE,
 };
 
 /** A scheduled Matchday 6 fixture (8/9 December 2026). */

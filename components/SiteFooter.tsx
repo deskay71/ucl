@@ -12,7 +12,7 @@ export function SiteFooter() {
             </div>
             <p className="mt-2 max-w-md text-[12.5px] leading-relaxed text-mist-400">
               A pre-match research terminal for the {DATA_META.season} UEFA Champions League league phase.
-              Every probability on this site is computed from the 90 completed matchdays 1–5 results, published
+              Every probability on this site is computed from the 90 matchdays 1–5 results (plus the nine played matchday-6 fixtures where the page says so), published
               injury records and the pre-Matchday 6 sentiment feed.
             </p>
             <p className="mt-3 max-w-md text-[11.5px] leading-relaxed text-mist-500">

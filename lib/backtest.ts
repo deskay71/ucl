@@ -312,3 +312,176 @@ export function runBacktest(fromMd = 3, toMd = 5): BacktestSummary {
 }
 
 export const BACKTEST = runBacktest();
+
+// ── Market study: every market, graded honestly ─────────────────────────────
+
+/**
+ * Grade *every* market the board can emit, not just the one the pick rule chose.
+ *
+ * Why this exists: a single headline pick per match means one upset can define
+ * a night. The question a reader actually asks is "is there a market where the
+ * model is reliably right, whatever the result?" This answers it with evidence
+ * rather than assertion — each market is priced by the same walk-forward model
+ * (fitted only on prior matchdays) and settled against the real score.
+ *
+ * Output is per market: how often it was offered, how often it landed, and —
+ * the number that matters — the gap between the two. A market with a hit rate
+ * matching its mean probability is honestly priced; one that misses its own
+ * probability by many points is not, and is flagged.
+ */
+export type MarketStudy = {
+  key: string;
+  label: string;
+  group: string;
+  offered: number;
+  hits: number;
+  hitRate: number;
+  meanProbability: number;
+  /** hitRate − meanProbability, in percentage points. */
+  gap: number;
+  /** Average modelled price with no margin, i.e. 1/probability. */
+  meanFairOdds: number;
+};
+
+function studyGroup(key: string): string {
+  if (["1X2 Home", "1X2 Draw", "1X2 Away", "No draw"].includes(key)) return "result";
+  if (["Home DNB", "Away DNB", "Home or Draw", "Away or Draw"].includes(key)) return "double-chance";
+  if (["Home −1", "Away +1", "Home +1", "Away −1", "Home −2", "Away −2", "Home +2", "Away +2"].includes(key))
+    return "handicap";
+  if (["Home Over 1.5", "Away Over 1.5", "Home Under 2.5", "Away Under 2.5"].includes(key)) return "team-total";
+  if (["Home CS", "Away CS", "Home win to nil", "Away win to nil"].includes(key)) return "defence";
+  return "goals";
+}
+
+/** Every market a scoreline grid can settle, as [key, label]. */
+const STUDY_MARKETS: [string, string][] = [
+  ["1X2 Home", "Home win"],
+  ["1X2 Draw", "Draw"],
+  ["1X2 Away", "Away win"],
+  ["No draw", "No draw"],
+  ["Home DNB", "Home draw no bet"],
+  ["Away DNB", "Away draw no bet"],
+  ["Home or Draw", "Favourite or draw (home)"],
+  ["Away or Draw", "Favourite or draw (away)"],
+  ["Over 1.5", "Over 1.5 goals"],
+  ["Over 2.5", "Over 2.5 goals"],
+  ["Over 3.5", "Over 3.5 goals"],
+  ["Under 2.5", "Under 2.5 goals"],
+  ["Under 3.5", "Under 3.5 goals"],
+  ["BTTS Yes", "Both teams to score"],
+  ["Home −1", "Home −1 handicap"],
+  ["Away +1", "Away +1 handicap"],
+  ["Home +1", "Home +1 handicap"],
+  ["Away −1", "Away −1 handicap"],
+  ["Home −2", "Home −2 handicap"],
+  ["Away +2", "Away +2 handicap"],
+  ["Home +2", "Home +2 handicap"],
+  ["Away −2", "Away −2 handicap"],
+  ["Home Over 1.5", "Home team over 1.5"],
+  ["Away Over 1.5", "Away team over 1.5"],
+  ["Home Under 2.5", "Home team under 2.5"],
+  ["Away Under 2.5", "Away team under 2.5"],
+  ["Home CS", "Home clean sheet"],
+  ["Away CS", "Away clean sheet"],
+  ["Home win to nil", "Home win to nil"],
+  ["Away win to nil", "Away win to nil"],
+];
+
+function settleStudy(key: string, hg: number, ag: number): boolean {
+  const tot = hg + ag;
+  switch (key) {
+    case "1X2 Home": return hg > ag;
+    case "1X2 Draw": return hg === ag;
+    case "1X2 Away": return ag > hg;
+    case "No draw": return hg !== ag;
+    case "Home DNB": return hg > ag;
+    case "Away DNB": return ag > hg;
+    case "Home or Draw": return hg >= ag;
+    case "Away or Draw": return ag >= hg;
+    case "Over 1.5": return tot > 1.5;
+    case "Over 2.5": return tot > 2.5;
+    case "Over 3.5": return tot > 3.5;
+    case "Under 2.5": return tot < 2.5;
+    case "Under 3.5": return tot < 3.5;
+    case "BTTS Yes": return hg > 0 && ag > 0;
+    case "Home −1": return hg - ag >= 2;
+    case "Away +1": return ag - hg >= -1;
+    case "Home +1": return hg - ag >= -1;
+    case "Away −1": return ag - hg >= 2;
+    case "Home −2": return hg - ag >= 3;
+    case "Away +2": return ag - hg >= -2;
+    case "Home +2": return hg - ag >= -2;
+    case "Away −2": return ag - hg >= 3;
+    case "Home Over 1.5": return hg > 1.5;
+    case "Away Over 1.5": return ag > 1.5;
+    case "Home Under 2.5": return hg < 2.5;
+    case "Away Under 2.5": return ag < 2.5;
+    case "Home CS": return ag === 0;
+    case "Away CS": return hg === 0;
+    case "Home win to nil": return hg > ag && ag === 0;
+    case "Away win to nil": return ag > hg && hg === 0;
+    default: return false;
+  }
+}
+
+/** Probability of a study key from a scoreline matrix. */
+function studyProbability(key: string, matrix: number[][]): number {
+  let p = 0;
+  for (let x = 0; x < matrix.length; x++) {
+    for (let y = 0; y < matrix[x].length; y++) {
+      if (settleStudy(key, x, y)) p += matrix[x][y];
+    }
+  }
+  return p;
+}
+
+export function runMarketStudy(fromMd = 3, toMd = 5): MarketStudy[] {
+  const tally = new Map<string, { offered: number; hits: number; probSum: number }>();
+  for (const [key] of STUDY_MARKETS) tally.set(key, { offered: 0, hits: 0, probSum: 0 });
+
+  for (let md = fromMd; md <= toMd; md++) {
+    const prior = ALL_RESULTS.filter((r) => r.md < md);
+    const upcoming = (RESULTS_BY_MD[md] ?? []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const { elo, rates, avgPerTeam } = fit(prior);
+
+    for (const fixture of upcoming) {
+      const pHome = 1 / (1 + Math.pow(10, (elo[fixture.away] - (elo[fixture.home] + HOME_ADV_ELO)) / 400));
+      const xg = xgFromRatings({
+        attH: rates[fixture.home].att,
+        defH: rates[fixture.home].def,
+        attA: rates[fixture.away].att,
+        defA: rates[fixture.away].def,
+        pHome,
+        avgPerTeam,
+      });
+      const grid = scoreGrid(xg.home, xg.away);
+      for (const [key] of STUDY_MARKETS) {
+        const p = studyProbability(key, grid.matrix);
+        if (p <= 0.01 || p >= 0.99) continue; // not a market anyone could hold
+        const t = tally.get(key)!;
+        t.offered += 1;
+        t.probSum += p;
+        if (settleStudy(key, fixture.hg, fixture.ag)) t.hits += 1;
+      }
+    }
+  }
+
+  return STUDY_MARKETS.map(([key, label]) => {
+    const t = tally.get(key)!;
+    const hitRate = t.offered ? t.hits / t.offered : 0;
+    const meanProbability = t.offered ? t.probSum / t.offered : 0;
+    return {
+      key,
+      label,
+      group: studyGroup(key),
+      offered: t.offered,
+      hits: t.hits,
+      hitRate,
+      meanProbability,
+      gap: (hitRate - meanProbability) * 100,
+      meanFairOdds: meanProbability ? 1 / meanProbability : 0,
+    };
+  }).sort((a, b) => b.offered - a.offered || a.key.localeCompare(b.key));
+}
+
+export const MARKET_STUDY = runMarketStudy();

@@ -8,7 +8,9 @@ import {
   SEASON_SIMULATION,
   fixturesForTeam,
 } from "@/lib/model";
-import { TEAMS } from "@/data/ucl";
+import { TEAMS, MD6_NIGHT_ONE } from "@/data/ucl";
+import { GRADED, LIVE_TABLE, NIGHT, TONIGHT_CARD, TRENDS } from "@/lib/matchday";
+import { MARKET_STUDY } from "@/lib/backtest";
 import { simulateTournament } from "@/lib/knockout";
 
 const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
@@ -29,6 +31,14 @@ export async function GET() {
         lastCompletedMatchday: 5,
         remainingMatchdays: [6, 7, 8],
         remainingFixtures: UPCOMING_ANALYSES.length,
+        // Matchday 6 is in flight: nine results in, nine fixtures to come.
+        inProgress: {
+          matchday: 6,
+          played: MD6_NIGHT_ONE.length,
+          remaining: TONIGHT_CARD.length,
+          playedDate: "2026-12-08",
+          nextDate: "2026-12-09",
+        },
         generatedFrom: "data/ucl.ts",
         note: "Prices are model-estimated, not live bookmaker quotes.",
       },
@@ -80,6 +90,61 @@ export async function GET() {
           squadPressure: round(a.fixture.home === t.id ? a.availability.home : a.availability.away),
           pick: { market: a.best.label, probability: round(a.best.probability), edge: a.best.edge },
         })),
+      })),
+      // Night one: every played fixture, graded against the published pick.
+      nightOne: {
+        graded: NIGHT.graded,
+        hits: NIGHT.hits,
+        hitRate: round(NIGHT.hitRate),
+        expectedHitRate: round(NIGHT.expectedHitRate),
+        upsets: NIGHT.upsets,
+        upsetsCovered: NIGHT.upsetsCovered,
+        fixtures: GRADED.map((g) => ({
+          home: g.home.name,
+          away: g.away.name,
+          score: `${g.hg}-${g.ag}`,
+          outcome: g.outcome,
+          upset: g.upset,
+          pick: {
+            market: g.pick.short,
+            probability: round(g.pick.probability),
+            hit: g.hit,
+          },
+          coverageLeg: { market: g.cover.short, probability: round(g.cover.probability), hit: g.coverHit },
+        })),
+      },
+      // Tonight, priced off the model refitted on the night-one results.
+      tonight: TONIGHT_CARD.map((a) => snapshot(a, TONIGHT_CARD.indexOf(a) + 1)),
+      // The table with the night-one results folded in.
+      liveTable: LIVE_TABLE.map((r, i) => ({
+        position: i + 1,
+        team: r.team.name,
+        code: r.team.code,
+        played: r.played,
+        won: r.won,
+        drawn: r.drawn,
+        lost: r.lost,
+        goalsFor: r.gf,
+        goalsAgainst: r.ga,
+        goalDifference: r.gd,
+        points: r.points,
+      })),
+      trends: TRENDS.map((t) => ({
+        label: t.label,
+        nightOne: round(t.nightOne),
+        baseline: round(t.baseline),
+        format: t.format,
+      })),
+      // Every market the scoreline grid can settle, graded out of sample.
+      marketStudy: MARKET_STUDY.map((m) => ({
+        market: m.label,
+        key: m.key,
+        group: m.group,
+        offered: m.offered,
+        hits: m.hits,
+        hitRate: round(m.hitRate),
+        meanProbability: round(m.meanProbability),
+        gapPoints: round(m.gap),
       })),
       projections: PROJECTIONS.map((p) => ({
         team: p.teamId,

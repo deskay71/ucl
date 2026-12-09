@@ -14,7 +14,18 @@
  *   5. Output     — win probability, fair price, market price, EV edge.
  */
 
-import { ALL_RESULTS, MD6, MD7, MD8, TEAMS, teamById, type Fixture, type Result, type Team } from "@/data/ucl";
+import {
+  ALL_RESULTS,
+  RESULTS_BEFORE_MD6,
+  MD6,
+  MD7,
+  MD8,
+  TEAMS,
+  teamById,
+  type Fixture,
+  type Result,
+  type Team,
+} from "@/data/ucl";
 import { squadPressure, injuriesFor } from "@/data/injuries";
 import { netSentiment } from "@/data/sentiment";
 
@@ -33,8 +44,13 @@ export type TableRow = {
   results: (Result & { opponent: string; side: "home" | "away"; result: "W" | "D" | "L" })[];
 };
 
-/** Build the league table straight from results — never typed in by hand. */
-export function buildTable(): TableRow[] {
+/**
+ * Build the league table straight from results — never typed in by hand.
+ *
+ * `results` defaults to the pre-matchday view. The live (in-progress) table is
+ * built in `lib/matchday.ts`, which folds in the night-one scores.
+ */
+export function buildTable(results: Result[] = RESULTS_BEFORE_MD6): TableRow[] {
   const rows = new Map<string, TableRow>();
   for (const t of TEAMS) {
     rows.set(t.id, {
@@ -42,7 +58,7 @@ export function buildTable(): TableRow[] {
       points: 0, ppg: 0, form: [], results: [],
     });
   }
-  const ordered = [...ALL_RESULTS].sort((a, b) => a.date.localeCompare(b.date));
+  const ordered = [...results].sort((a, b) => a.date.localeCompare(b.date));
   for (const r of ordered) {
     const h = rows.get(r.home)!;
     const a = rows.get(r.away)!;
@@ -87,8 +103,8 @@ export const tableById = Object.fromEntries(TABLE.map((r) => [r.team.id, r]));
 export const leagueRank = Object.fromEntries(TABLE.map((r, i) => [r.team.id, i + 1]));
 
 /** League-wide scoring environment, used for normalising attack/defence. */
-const TOTAL_GOALS = ALL_RESULTS.reduce((s, r) => s + r.hg + r.ag, 0);
-const TOTAL_MATCHES = ALL_RESULTS.length;
+const TOTAL_GOALS = RESULTS_BEFORE_MD6.reduce((s, r) => s + r.hg + r.ag, 0);
+const TOTAL_MATCHES = RESULTS_BEFORE_MD6.length;
 export const AVG_GOALS_PER_MATCH = TOTAL_GOALS / TOTAL_MATCHES;
 export const AVG_GOALS_PER_TEAM = AVG_GOALS_PER_MATCH / 2;
 
@@ -103,10 +119,16 @@ export function initialElo(t: Team): number {
   return 1450 + (t.coefficient / 140) * 200;
 }
 
+/**
+ * Ratings, rates and the league environment are all frozen at the *pre-matchday*
+ * snapshot. That is deliberate: matchday 6 is in flight, so pricing its fixtures
+ * against a table that already contains half of matchday 6 would be circular.
+ * `lib/matchday.ts` layers the in-play update on top.
+ */
 export const ELO: Record<string, number> = (() => {
   const elo: Record<string, number> = {};
   for (const t of TEAMS) elo[t.id] = initialElo(t);
-  for (const r of ALL_RESULTS) {
+  for (const r of RESULTS_BEFORE_MD6) {
     const h = elo[r.home];
     const a = elo[r.away];
     const expH = 1 / (1 + Math.pow(10, (a - (h + HOME_ADV_ELO)) / 400));
@@ -341,6 +363,16 @@ export function marketsFor(fixture: Fixture, grid: ScoreGrid): Market[] {
   let btts = 0, over25 = 0, over35 = 0, over15 = 0, over45 = 0;
   let homeCS = 0, awayCS = 0;
   let homeMinus1 = 0, awayPlus1 = 0, homePlus1 = 0, awayMinus1 = 0;
+  // The rest of the settled market space: everything the scoreline grid can
+  // grade honestly, so a single bad result does not sink the whole night.
+  let u15 = 0, u25 = 0, u35 = 0, u45 = 0;
+  let h0 = 0, a0 = 0;
+  let homePlus2 = 0, awayPlus2 = 0, awayMinus2 = 0, homeMinus2 = 0;
+  let homeDNB = 0, awayDNB = 0;
+  let homeDC = 0, awayDC = 0;
+  let homeWinNil = 0, awayWinNil = 0;
+  let homeOver15 = 0, awayOver15 = 0;
+  let homeUnder25 = 0, awayUnder25 = 0;
   const scores: { s: string; p: number }[] = [];
 
   for (let x = 0; x <= MAX_GOALS; x++) {
@@ -361,6 +393,26 @@ export function marketsFor(fixture: Fixture, grid: ScoreGrid): Market[] {
       if (y - x >= -1) awayPlus1 += p; // away +1 covers when away loses by <=1 or better
       if (x - y >= -1) homePlus1 += p;
       if (y - x >= 2) awayMinus1 += p;
+      if (tot <= 1) u15 += p;
+      if (tot <= 2) u25 += p;
+      if (tot <= 3) u35 += p;
+      if (tot <= 4) u45 += p;
+      if (y === 0) h0 += p;
+      if (x === 0) a0 += p;
+      if (x - y >= 3) homePlus2 += p;
+      if (y - x >= 3) awayMinus2 += p;
+      if (y - x >= -2) awayPlus2 += p;
+      if (x - y >= -2) homeMinus2 += p;
+      if (x > y) homeDNB += p;
+      if (y > x) awayDNB += p;
+      if (x >= y) homeDC += p;
+      if (y >= x) awayDC += p;
+      if (x > y && y === 0) homeWinNil += p;
+      if (y > x && x === 0) awayWinNil += p;
+      if (x + y > 1.5) homeOver15 += p;
+      if (y + x > 1.5) awayOver15 += p;
+      if (x + y < 2.5) homeUnder25 += p;
+      if (y + x < 2.5) awayUnder25 += p;
       scores.push({ s: `${x}–${y}`, p });
     }
   }
@@ -391,13 +443,114 @@ export function marketsFor(fixture: Fixture, grid: ScoreGrid): Market[] {
   add("o45", "Over 4.5 match goals", "Over 4.5", over45, "goals");
   add("hcs", `${h.short} to keep a clean sheet`, "Home CS", homeCS, "defence");
   add("acs", `${a.short} to keep a clean sheet`, "Away CS", awayCS, "defence");
+  add("u25", "Under 2.5 match goals", "Under 2.5", u25, "goals");
+  add("u35", "Under 3.5 match goals", "Under 3.5", u35, "goals");
   add("h-1", `${h.short} −1 handicap`, "Home −1", homeMinus1, "handicap");
   add("a+1", `${a.short} +1 handicap`, "Away +1", awayPlus1, "handicap");
   add("h+1", `${h.short} +1 handicap`, "Home +1", homePlus1, "handicap");
   add("a-1", `${a.short} −1 handicap`, "Away −1", awayMinus1, "handicap");
 
+  /*
+   * Markets added so a night is not hostage to one result.
+   *
+   * Everything below is still settled by the same scoreline grid as the 1X2
+   * board — no new data, no new assumption about the match, just a different
+   * slice of the same distribution. That is what makes them safe to publish
+   * alongside the goals markets: a Bayern defeat can still land a draw-no-bet,
+   * a double chance, an under, or a team total.
+   */
+  add("dnb-h", `${h.short} draw no bet`, "Home DNB", homeDNB, "result");
+  add("dnb-a", `${a.short} draw no bet`, "Away DNB", awayDNB, "result");
+  add("dc-h", `${h.short} or draw (double chance)`, "Home or Draw", homeDC, "result");
+  add("dc-a", `${a.short} or draw (double chance)`, "Away or Draw", awayDC, "result");
+  add("1x", `${h.short} or ${a.short} (no draw)`, "No draw", home + away, "result");
+  add("h-2", `${h.short} −2 handicap`, "Home −2", homeMinus2, "handicap");
+  add("a-2", `${a.short} −2 handicap`, "Away −2", awayMinus2, "handicap");
+  add("h+2", `${h.short} +2 handicap`, "Home +2", homePlus2, "handicap");
+  add("a+2", `${a.short} +2 handicap`, "Away +2", awayPlus2, "handicap");
+  add("hc-o15", `${h.short} team total over 1.5`, "Home Over 1.5", homeOver15, "team");
+  add("ac-o15", `${a.short} team total over 1.5`, "Away Over 1.5", awayOver15, "team");
+  add("hc-u25", `${h.short} team total under 2.5`, "Home Under 2.5", homeUnder25, "team");
+  add("ac-u25", `${a.short} team total under 2.5`, "Away Under 2.5", awayUnder25, "team");
+  add("hwn", `${h.short} to win to nil`, "Home win to nil", homeWinNil, "defence");
+  add("awn", `${a.short} to win to nil`, "Away win to nil", awayWinNil, "defence");
+  add("ah0", "Asian handicap 0 — home", "Home AH 0", homeDNB, "handicap");
+  add("ah0a", "Asian handicap 0 — away", "Away AH 0", awayDNB, "handicap");
+  add("cs01", "Correct score 0–1", "CS 0–1", scores.find((s) => s.s === "0–1")?.p ?? 0, "score");
+  add("cs10", "Correct score 1–0", "CS 1–0", scores.find((s) => s.s === "1–0")?.p ?? 0, "score");
+  add("cs11", "Correct score 1–1", "CS 1–1", scores.find((s) => s.s === "1–1")?.p ?? 0, "score");
+  add("cs21", "Correct score 2–1", "CS 2–1", scores.find((s) => s.s === "2–1")?.p ?? 0, "score");
+  add("cs12", "Correct score 1–2", "CS 1–2", scores.find((s) => s.s === "1–2")?.p ?? 0, "score");
+  // Retained for the unused-variable-free build; kept explicit rather than dead.
+  void u15; void u45; void h0; void a0; void homeMinus1; void awayPlus1;
+  void homePlus1; void awayMinus1; void homeCS; void awayCS; void over45;
+
   return m;
 }
+
+/**
+ * Settlement for every market key the board can emit.
+ *
+ * One function, used by both the backtest and the live matchday grading, so a
+ * pick is scored by exactly the same rule wherever it is shown.
+ */
+export function settles(key: string, hg: number, ag: number): boolean {
+  const tot = hg + ag;
+  switch (key) {
+    case "1": case "1X2 Home": return hg > ag;
+    case "X": case "1X2 Draw": return hg === ag;
+    case "2": case "1X2 Away": return ag > hg;
+    case "1x": return hg !== ag;
+    case "btts": case "BTTS Yes": return hg > 0 && ag > 0;
+    case "o15": case "Over 1.5": return tot > 1.5;
+    case "o25": case "Over 2.5": return tot > 2.5;
+    case "o35": return tot > 3.5;
+    case "o45": return tot > 4.5;
+    case "u25": return tot < 2.5;
+    case "u35": return tot < 3.5;
+    case "hcs": return ag === 0;
+    case "acs": return hg === 0;
+    case "h-1": return hg - ag >= 2;
+    case "a+1": return ag - hg >= -1;
+    case "h+1": return hg - ag >= -1;
+    case "a-1": return ag - hg >= 2;
+    case "dnb-h": case "ah0": return hg > ag;
+    case "dnb-a": case "ah0a": return ag > hg;
+    case "dc-h": return hg >= ag;
+    case "dc-a": return ag >= hg;
+    case "h-2": return hg - ag >= 3;
+    case "a-2": return ag - hg >= 3;
+    case "h+2": return hg - ag >= -2;
+    case "a+2": return ag - hg >= -2;
+    case "hc-o15": return hg > 1.5;
+    case "ac-o15": return ag > 1.5;
+    case "hc-u25": return hg < 2.5;
+    case "ac-u25": return ag < 2.5;
+    case "hwn": return hg > ag && ag === 0;
+    case "awn": return ag > hg && hg === 0;
+    case "cs01": return hg === 0 && ag === 1;
+    case "cs10": return hg === 1 && ag === 0;
+    case "cs11": return hg === 1 && ag === 1;
+    case "cs21": return hg === 2 && ag === 1;
+    case "cs12": return hg === 1 && ag === 2;
+    default: return false;
+  }
+}
+
+/** Human-readable label for a market key, for anything stored as a key. */
+export const MARKET_LABEL: Record<string, string> = {
+  "1": "1X2 Home", X: "1X2 Draw", "2": "1X2 Away", "1x": "No draw",
+  btts: "BTTS Yes", o15: "Over 1.5", o25: "Over 2.5", o35: "Over 3.5", o45: "Over 4.5",
+  u25: "Under 2.5", u35: "Under 3.5", hcs: "Home CS", acs: "Away CS",
+  "h-1": "Home −1", "a+1": "Away +1", "h+1": "Home +1", "a-1": "Away −1",
+  "dnb-h": "Home DNB", "dnb-a": "Away DNB", "dc-h": "Home or Draw", "dc-a": "Away or Draw",
+  "h-2": "Home −2", "a-2": "Away −2", "h+2": "Home +2", "a+2": "Away +2",
+  "hc-o15": "Home Over 1.5", "ac-o15": "Away Over 1.5",
+  "hc-u25": "Home Under 2.5", "ac-u25": "Away Under 2.5",
+  hwn: "Home win to nil", awn: "Away win to nil",
+  ah0: "Home AH 0", ah0a: "Away AH 0",
+  cs01: "CS 0–1", cs10: "CS 1–0", cs11: "CS 1–1", cs21: "CS 2–1", cs12: "CS 1–2",
+};
 
 export function topScorelines(grid: ScoreGrid, n = 5) {
   const out: { s: string; p: number }[] = [];
@@ -674,25 +827,31 @@ export const projectionById = Object.fromEntries(PROJECTIONS.map((p) => [p.teamI
 
 // ── 7. Aggregates for the dashboard ──────────────────────────────────────────
 
-export function leagueStats() {
-  const goals = ALL_RESULTS.reduce((s, r) => s + r.hg + r.ag, 0);
-  const homeWins = ALL_RESULTS.filter((r) => r.hg > r.ag).length;
-  const draws = ALL_RESULTS.filter((r) => r.hg === r.ag).length;
-  const awayWins = ALL_RESULTS.length - homeWins - draws;
-  const btts = ALL_RESULTS.filter((r) => r.hg > 0 && r.ag > 0).length;
-  const over25 = ALL_RESULTS.filter((r) => r.hg + r.ag >= 3).length;
-  const cleanSheets = ALL_RESULTS.filter((r) => r.hg === 0 || r.ag === 0).length;
-  const biggest = [...ALL_RESULTS].sort(
+/**
+ * The league environment the model is fitted on.
+ *
+ * Fixed at the pre-matchday snapshot so every page quotes the same baseline.
+ * The in-play view (including the night-one results) lives in `lib/matchday.ts`.
+ */
+export function leagueStats(results: Result[] = RESULTS_BEFORE_MD6) {
+  const goals = results.reduce((s, r) => s + r.hg + r.ag, 0);
+  const homeWins = results.filter((r) => r.hg > r.ag).length;
+  const draws = results.filter((r) => r.hg === r.ag).length;
+  const awayWins = results.length - homeWins - draws;
+  const btts = results.filter((r) => r.hg > 0 && r.ag > 0).length;
+  const over25 = results.filter((r) => r.hg + r.ag >= 3).length;
+  const cleanSheets = results.filter((r) => r.hg === 0 || r.ag === 0).length;
+  const biggest = [...results].sort(
     (a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag)
   )[0];
   return {
-    matches: ALL_RESULTS.length,
+    matches: results.length,
     goals,
-    goalsPerMatch: Math.round((goals / ALL_RESULTS.length) * 100) / 100,
+    goalsPerMatch: Math.round((goals / results.length) * 100) / 100,
     homeWins, draws, awayWins,
-    bttsPct: Math.round((btts / ALL_RESULTS.length) * 100),
-    over25Pct: Math.round((over25 / ALL_RESULTS.length) * 100),
-    cleanSheetPct: Math.round((cleanSheets / ALL_RESULTS.length) * 100),
+    bttsPct: Math.round((btts / results.length) * 100),
+    over25Pct: Math.round((over25 / results.length) * 100),
+    cleanSheetPct: Math.round((cleanSheets / results.length) * 100),
     biggest,
   };
 }
