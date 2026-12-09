@@ -1,12 +1,22 @@
 /**
  * Data reconciliation check.
  *
- * Re-derives every club's record from the result set and asserts it matches
- * UEFA's published league-phase table after matchday 5. Run with:
+ * Two layers of truth:
  *
- *   npm run verify
+ *  1. **MD1–5** is reconciled line-by-line against UEFA's published table after
+ *     matchday 5 — every club's W-D-L, goals for and against. This is the hard
+ *     check, and it must always pass.
+ *
+ *  2. **MD6 night one** (8 December) is appended on top, so the same reconciliation
+ *     runs again with the nine played results folded in: each club's record must
+ *     equal its official MD5 record plus its night-one result, nothing else.
+ *
+ * Run with `npm run verify`.
  */
-import { ALL_RESULTS, TEAMS, MD1, MD2, MD3, MD4, MD5, MD6, MD7, MD8 } from "../data/ucl";
+import {
+  ALL_RESULTS, RESULTS_BEFORE_MD6, MD6_NIGHT_ONE, TEAMS,
+  MD1, MD2, MD3, MD4, MD5, MD6, MD7, MD8,
+} from "../data/ucl";
 
 type ClubRecord = [played: number, won: number, drawn: number, lost: number, gf: number, ga: number];
 
@@ -36,22 +46,29 @@ const fail = (msg: string) => {
 const agg: Record<string, { p: number; w: number; d: number; l: number; gf: number; ga: number }> = {};
 for (const t of TEAMS) agg[t.id] = { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
 
-for (const r of ALL_RESULTS) {
-  const h = agg[r.home];
-  const a = agg[r.away];
-  if (!h || !a) {
-    fail(`unknown team in ${r.home} v ${r.away}`);
-    continue;
+/** Fold a result set into the aggregate table. */
+function aggregate(results: typeof ALL_RESULTS) {
+  for (const t of TEAMS) agg[t.id] = { p: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+  for (const r of results) {
+    const h = agg[r.home];
+    const a = agg[r.away];
+    if (!h || !a) {
+      fail(`unknown team in ${r.home} v ${r.away}`);
+      continue;
+    }
+    h.p++; a.p++;
+    h.gf += r.hg; h.ga += r.ag;
+    a.gf += r.ag; a.ga += r.hg;
+    if (r.hg > r.ag) { h.w++; a.l++; }
+    else if (r.hg < r.ag) { a.w++; h.l++; }
+    else { h.d++; a.d++; }
   }
-  h.p++; a.p++;
-  h.gf += r.hg; h.ga += r.ag;
-  a.gf += r.ag; a.ga += r.hg;
-  if (r.hg > r.ag) { h.w++; a.l++; }
-  else if (r.hg < r.ag) { a.w++; h.l++; }
-  else { h.d++; a.d++; }
 }
 
-console.log(`Results: ${ALL_RESULTS.length} matches across ${TEAMS.length} clubs\n`);
+// The official-table check runs on the pre-matchday snapshot.
+aggregate(RESULTS_BEFORE_MD6);
+
+console.log(`Results: ${RESULTS_BEFORE_MD6.length} MD1–5 matches + ${MD6_NIGHT_ONE.length} night-one = ${ALL_RESULTS.length}\n`);
 
 for (const [id, expected] of Object.entries(OFFICIAL)) {
   const g = agg[id];
@@ -95,16 +112,61 @@ for (const [label, list] of Object.entries({ MD6, MD7, MD8 })) {
 }
 
 // 5. Official totals cross-check.
-const goals = ALL_RESULTS.reduce((s, r) => s + r.hg + r.ag, 0);
+const goals = RESULTS_BEFORE_MD6.reduce((s, r) => s + r.hg + r.ag, 0);
 const officialGoals = Object.values(OFFICIAL).reduce((s, r) => s + r[4], 0);
 const officialConceded = Object.values(OFFICIAL).reduce((s, r) => s + r[5], 0);
 if (goals !== officialGoals || goals !== officialConceded) {
   fail(`goals scored ${goals} / official ${officialGoals} / official conceded ${officialConceded}`);
 }
 
+// Rebuild the aggregate with the played matchday-6 results folded in, so the
+// night-one check below verifies the full result set rather than MD1–5 again.
+aggregate(ALL_RESULTS);
+
+// 6. Night one must equal the official MD5 record plus exactly one result each.
+{
+  const officialMs = new Map<string, ClubRecord>(Object.entries(OFFICIAL));
+  const nightIds = new Set<string>();
+  for (const r of MD6_NIGHT_ONE) {
+    for (const t of [r.home, r.away]) {
+      if (nightIds.has(t)) fail(`night one: ${t} appears twice`);
+      nightIds.add(t);
+    }
+  }
+  if (nightIds.size !== 18) fail(`night one covers ${nightIds.size} clubs, expected 18`);
+
+  for (const [id, base] of officialMs) {
+    const played = MD6_NIGHT_ONE.filter((r) => r.home === id || r.away === id);
+    if (played.length > 1) fail(`${id}: ${played.length} night-one results`);
+    const [p0, w0, d0, l0, gf0, ga0] = base;
+    let w = w0, d = d0, l = l0, gf = gf0, ga = ga0;
+    for (const r of played) {
+      const home = r.home === id;
+      const mine = home ? r.hg : r.ag;
+      const theirs = home ? r.ag : r.hg;
+      gf += mine;
+      ga += theirs;
+      if (mine > theirs) w += 1;
+      else if (mine === theirs) d += 1;
+      else l += 1;
+    }
+    const actual = agg[id];
+    const expected: ClubRecord = [p0 + played.length, w, d, l, gf, ga];
+    const got: ClubRecord = [actual.p, actual.w, actual.d, actual.l, actual.gf, actual.ga];
+    if (got.join() !== expected.join()) {
+      fail(`${id}: after night one got ${got.join("-")}, expected ${expected.join("-")}`);
+    }
+  }
+  if (failures === 0) {
+    console.log(`✓ Night one reconciles: ${MD6_NIGHT_ONE.length} results, 18 clubs, one match each`);
+  }
+}
+
 if (failures === 0) {
   console.log(`✓ All 36 clubs reconcile exactly with the official MD5 table`);
-  console.log(`✓ ${goals} goals, ${ALL_RESULTS.length} matches, 54 remaining fixtures`);
+  const nightOneGoals = MD6_NIGHT_ONE.reduce((s, r) => s + r.hg + r.ag, 0);
+  console.log(`✓ ${goals} goals in MD1–5, ${goals + nightOneGoals} including night one`);
+  console.log(`✓ ${ALL_RESULTS.length} results, ${MD6_NIGHT_ONE.length} of them matchday 6, remaining fixtures priced separately`);
 } else {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);

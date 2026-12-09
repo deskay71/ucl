@@ -21,7 +21,7 @@ export function DataNotice({ compact = false }: { compact?: boolean }) {
         computed by this model.
       </span>
       <span className="ml-auto text-mist-500">
-        MD1–5 verified {DATA_META.tableUpdated} · compiled {DATA_META.datasetCompiled}
+        MD1–5 verified {DATA_META.tableUpdated} · MD6 night one reconciled · compiled {DATA_META.datasetCompiled}
       </span>
     </div>
   );

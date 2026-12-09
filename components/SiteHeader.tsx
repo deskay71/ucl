@@ -7,6 +7,7 @@ import { useState } from "react";
 const NAV = [
   { href: "/", label: "Terminal" },
   { href: "/standings", label: "Table" },
+  { href: "/live", label: "Live MD6" },
   { href: "/results", label: "Results" },
   { href: "/knockout", label: "Road to final" },
   { href: "/teams", label: "Teams" },

@@ -8,7 +8,7 @@ import { SectionHeading, Stat, Tone } from "@/components/ui";
 export const metadata: Metadata = {
   title: "Results & model scorecard · UCL Edge",
   description:
-    "All 90 completed 2026/27 Champions League league-phase matches, plus a walk-forward backtest grading the model's own picks on matchdays 3–5.",
+    "All 99 completed 2026/27 Champions League league-phase matches — matchdays 1–5 plus matchday 6 night one — plus a walk-forward backtest grading the model's own picks on matchdays 3–5.",
 };
 
 const MD_DATES: Record<number, string> = {
@@ -17,6 +17,7 @@ const MD_DATES: Record<number, string> = {
   3: "29–30 Sep 2026",
   4: "3–4 Nov 2026",
   5: "24–25 Nov 2026",
+  6: "8 Dec 2026 · night one",
 };
 
 function dayLabel(iso: string) {
@@ -55,6 +56,7 @@ function ResultRow({ r }: { r: Result }) {
 
 export default function ResultsPage() {
   const b = BACKTEST;
+  const nightOne = RESULTS_BY_MD[6] ?? [];
   // Every matchday contributes the same 18 fixtures, so the evidence available
   // before MD(n) is (n − 1) × 18 results.
   const priorCount = ALL_RESULTS.filter((r) => r.md < b.fromMd).length;
@@ -62,7 +64,7 @@ export default function ResultsPage() {
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow="Matchdays 1–5 · 90 completed matches"
+        eyebrow="Matchdays 1–5 · 90 results · matchday 6 in progress"
         title="Results & model scorecard"
         sub="Every completed league-phase match, plus an honest out-of-sample test: each matchday was re-priced by a model fitted only on the results available before it kicked off, then graded against what actually happened."
         right={
@@ -74,6 +76,21 @@ export default function ResultsPage() {
           </div>
         }
       />
+
+      {nightOne.length > 0 && (
+        <Link
+          href="/live"
+          className="panel flex flex-wrap items-center gap-2 px-4 py-2.5 transition-colors hover:border-teal-400/30"
+        >
+          <Tone tone="bad" size="xs">live</Tone>
+          <span className="text-[12px] font-semibold text-mist-200">
+            Matchday 6 is half played — {nightOne.length} of 18 fixtures are in
+          </span>
+          <span className="text-[11px] text-mist-400">
+            Night one graded against the model, ratings refitted, tonight&apos;s nine re-priced →
+          </span>
+        </Link>
+      )}
 
       {/* ── Backtest summary ── */}
       <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
@@ -231,7 +248,11 @@ export default function ResultsPage() {
       </div>
 
       {/* ── Full results by matchday ── */}
-      <SectionHeading eyebrow="All 90 results" title="Matchday by matchday" sub="Scores as played. Home side first." />
+      <SectionHeading
+        eyebrow={`All ${ALL_RESULTS.length} results`}
+        title="Matchday by matchday"
+        sub="Scores as played. Home side first. Matchday 6 shows the nine fixtures already played; the other nine have not kicked off."
+      />
       <div className="grid gap-3 lg:grid-cols-2">
         {Object.entries(RESULTS_BY_MD).map(([md, results]) => (
           <div key={md} className="panel overflow-hidden">
