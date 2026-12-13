@@ -53,7 +53,7 @@ export default function StandingsPage() {
                 <th className="px-1.5 py-2 text-center font-semibold">GD</th>
                 <th className="px-1.5 py-2 text-center font-semibold">Pts</th>
                 <th className="px-2 py-2 font-semibold">Form</th>
-                <th className="px-2 py-2 text-center font-semibold" title="Elo rating after MD5">Elo</th>
+                <th className="px-2 py-2 text-center font-semibold" title="Elo rating after MD6">Elo</th>
                 <th className="px-2 py-2 font-semibold">Status</th>
                 <th className="px-3 py-2 text-right font-semibold">Top-8 bye</th>
               </tr>

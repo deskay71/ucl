@@ -125,7 +125,7 @@ export default function ModelPage() {
                 <Tone tone="neutral" size="xs">{sample.tier} · {sample.confidence}%</Tone>
               </div>
               <ol className="space-y-2 text-[11.5px] leading-relaxed">
-                <Step label="Elo after MD5" value={`${Math.round(ELO[sample.home.id])} v ${Math.round(ELO[sample.away.id])}`} note="Seeded from coefficients, updated across 5 matches each." />
+                <Step label="Elo after MD6" value={`${Math.round(ELO[sample.home.id])} v ${Math.round(ELO[sample.away.id])}`} note="Seeded from coefficients, updated across 6 matches each." />
                 <Step label="Attack rates" value={`${sample.xg.homeStrengths.attack.toFixed(2)} v ${sample.xg.awayStrengths.attack.toFixed(2)}`} note="Goals scored per game ÷ league mean, shrunk 72%." />
                 <Step label="Defence rates" value={`${sample.xg.homeStrengths.defence.toFixed(2)} v ${sample.xg.awayStrengths.defence.toFixed(2)}`} note="Goals conceded per game ÷ league mean, shrunk 72%." />
                 <Step label="Availability" value={`${Math.round(sample.availability.home * 100)}% v ${Math.round(sample.availability.away * 100)}%`} note="Squad pressure at the fixture date, then applied as an xG multiplier." />

@@ -202,7 +202,7 @@ export function MatchCard({
                   <div className="label-xs mb-1.5">Model decomposition</div>
                   <ul className="space-y-1.5 text-[11.5px] leading-snug">
                     <Row label="Elo strength" value={`${xg.homeStrengths.elo} v ${xg.awayStrengths.elo}`}
-                      hint={`${home.code} carries a ${xg.homeStrengths.elo - xg.awayStrengths.elo > 0 ? "higher" : "lower"} rating after MD5 Elo updates`} />
+                      hint={`${home.code} carries a ${xg.homeStrengths.elo - xg.awayStrengths.elo > 0 ? "higher" : "lower"} rating after MD6 Elo updates`} />
                     <Row label="Attack × defence" value={`${xg.homeStrengths.attack.toFixed(2)} / ${xg.homeStrengths.defence.toFixed(2)}`}
                       hint={`${home.short}: attack ${xg.homeStrengths.attack.toFixed(2)}, defence ${xg.homeStrengths.defence.toFixed(2)} — league mean 1.00`} />
                     <Row label={`${away.code} rates`} value={`${xg.awayStrengths.attack.toFixed(2)} / ${xg.awayStrengths.defence.toFixed(2)}`}
