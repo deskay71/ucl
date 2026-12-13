@@ -9,6 +9,7 @@ import {
   fixturesForTeam,
 } from "@/lib/model";
 import { MATCHDAYS } from "@/lib/model";
+import { coverageFor } from "@/lib/coverage";
 import { TEAMS, NEXT_MATCHDAY } from "@/data/ucl";
 import { MATCHDAY, DAY_ONE, DAY_TWO, SPLIT, PLAYED, TONIGHT } from "@/lib/matchday";
 import { GRADED, LIVE_TABLE, NIGHT, TONIGHT_CARD, TRENDS } from "@/lib/matchday";
@@ -121,6 +122,15 @@ export async function GET() {
           away: a.away.name,
           venue: a.fixture.venue,
           expectedGoals: { home: round(a.xg.home), away: round(a.xg.away) },
+    // What else the headline pick implies. `conditional` is P(leg | pick),
+    // `unconditional` is the leg's standalone price, `lift` is the difference.
+    coverage: coverageFor(a, a.best, { limit: 8 }).map((l) => ({
+      market: l.short,
+      conditional: round(l.conditional),
+      unconditional: round(l.unconditional),
+      lift: round(l.lift),
+      relation: l.relation,
+    })),
           probabilities: {
             home: round(a.homeWin),
             draw: round(a.draw),
@@ -232,6 +242,7 @@ function round(v: number) {
 
 function snapshot(a: (typeof ANALYSES)[number], rank: number) {
   return {
+    id: a.fixture.id,
     rank,
     matchday: a.fixture.md,
     date: a.fixture.date,
@@ -240,6 +251,15 @@ function snapshot(a: (typeof ANALYSES)[number], rank: number) {
     away: a.away.name,
     venue: a.fixture.venue,
     expectedGoals: { home: round(a.xg.home), away: round(a.xg.away) },
+    // What else the headline pick implies. `conditional` is P(leg | pick),
+    // `unconditional` is the leg's standalone price, `lift` is the difference.
+    coverage: coverageFor(a, a.best, { limit: 8 }).map((l) => ({
+      market: l.short,
+      conditional: round(l.conditional),
+      unconditional: round(l.unconditional),
+      lift: round(l.lift),
+      relation: l.relation,
+    })),
     probabilities: {
       home: round(a.homeWin),
       draw: round(a.draw),

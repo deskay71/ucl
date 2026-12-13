@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ANALYSES, LEAGUE, AVG_GOALS_PER_MATCH, TABLE, ELO, PROJECTIONS } from "@/lib/model";
-import { INJURIES } from "@/data/injuries";
+import { INJURIES, INJURY_COVERAGE } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
 import { DATA_META, ALL_RESULTS } from "@/data/ucl";
 import { SectionHeading, Tone } from "@/components/ui";
@@ -145,7 +145,8 @@ export default function ModelPage() {
               <dl className="grid gap-2.5 sm:grid-cols-2">
                 <Prov k="Results" v={`${ALL_RESULTS.length} matches (MD1–6)`} note="Reconstructed per club and reconciled line-by-line against the official table: every club's W-D-L, goals for and goals against match UEFA's published figures exactly." />
                 <Prov k="Remaining fixtures" v="36 matches (MD7–8)" note="The rest of the league phase, with kick-off times, venues and referees. All 36 are priced, each at its own date." />
-                <Prov k="Availability" v={`${INJURIES.length} records`} note="Compiled from published team news and match sheets, 4–7 December 2026, with published return dates used to wind records down over time." />
+                <Prov k="Availability" v={`${INJURIES.length} records · ${INJURY_COVERAGE.length}/36 clubs`} note="UEFA.com official matchday squad lists and predicted line-ups, Premier Injuries and Squawka daily trackers, RotoWire, SoccerNews and club/regional outlets, compiled to 13 December 2026. Aggregators are used only for facts — who is out, since when, expected back when — and a date is a media estimate unless the club confirmed it. Published return dates wind a record down; an undated injury keeps full weight." />
+                <Prov k="Coverage spread" v="Conditional on the pick" note="Every coverage leg is re-read from the same scoreline grid as the headline: P(leg | pick) = joint mass ÷ pick mass. Legs the pick entails are marked 100% and are not sold as a second bet; legs that need the pick to fail are listed, never recommended." />
                 <Prov k="Sentiment" v={`${SENTIMENT.length} stories`} note="Real published headlines, manually scored for direction and confidence." />
                 <Prov k="Prices" v="Model-estimated" note="Not live bookmaker quotes. No affiliate links, no stake recommendations." />
                 <Prov k="Ratings seed" v="2026 UEFA coefficients" note="Used only as the starting point for Elo, never as a finished strength estimate." />

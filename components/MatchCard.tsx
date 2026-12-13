@@ -11,6 +11,7 @@ import { formatUtcDate } from "@/lib/fixtures";
 import { Crest } from "./Crest";
 import { Meter, Tone } from "./ui";
 import { SideStatBoard } from "./SideStats";
+import { coverageFor, type CoverageLeg, type CoverageRelation } from "@/lib/coverage";
 
 const TIER_STYLE: Record<string, { tone: "good" | "info" | "warn" | "neutral"; bar: string }> = {
   "ELITE LOCK": { tone: "good", bar: "from-lime-400 to-teal-400" },
@@ -59,6 +60,9 @@ export function MatchCard({
   const [open, setOpen] = useState(rank <= 2);
   const { fixture, home, away, best, xg } = analysis;
   const tier = TIER_STYLE[analysis.tier] ?? TIER_STYLE.LEAN;
+  // What else the pick implies. Computed here rather than stored, so the spread
+  // can never drift from the price it is derived from.
+  const spread = coverageFor(analysis, best, { limit: 7 });
 
   const favHome = analysis.homeWin >= analysis.awayWin;
   const favProb = favHome ? analysis.homeWin : analysis.awayWin;
@@ -192,6 +196,9 @@ export function MatchCard({
               </div>
             </div>
           </div>
+
+          {/* coverage spread — what the pick implies */}
+          <CoverageSpread spread={spread} pick={best} />
 
           {/* expanded intel */}
           {open && (
@@ -434,5 +441,118 @@ function SentimentChip({ team, value }: { team: string; value: number }) {
         {value > 0 ? "+" : ""}{value.toFixed(2)}
       </span>
     </span>
+  );
+}
+
+// ── Coverage spread ─────────────────────────────────────────────────────────
+
+const RELATION_META: Record<
+  CoverageRelation,
+  { label: string; hint: string; tone: "good" | "info" | "neutral" | "warn"; dot: string }
+> = {
+  reinforcing: {
+    label: "Also more likely",
+    hint: "The pick raises this outcome. Genuinely correlated, so it is a real second angle — but you are still taking one position, not two.",
+    tone: "good",
+    dot: "bg-lime-400",
+  },
+  entailed: {
+    label: "Already implied",
+    hint: "If the pick lands this cannot have failed. Buying it separately is paying twice for one opinion.",
+    tone: "info",
+    dot: "bg-teal-400",
+  },
+  independent: {
+    label: "Barely moved",
+    hint: "The pick tells you almost nothing about this one. Treat it as a separate bet.",
+    tone: "neutral",
+    dot: "bg-mist-500",
+  },
+  conflicting: {
+    label: "Needs the pick to fail",
+    hint: "This outcome and the pick pull against each other. Listed so the contradiction is visible, not as a recommendation.",
+    tone: "warn",
+    dot: "bg-rose-400",
+  },
+};
+
+function CoverageSpread({ spread, pick }: { spread: CoverageLeg[]; pick: MatchAnalysis["best"] }) {
+  const [showAll, setShowAll] = useState(false);
+  if (spread.length === 0) return null;
+
+  const reinforcing = spread.filter((l) => l.relation === "reinforcing");
+  const visible = showAll ? spread : spread.slice(0, 4);
+  const hidden = spread.length - visible.length;
+
+  return (
+    <div className="border-t border-white/6 px-3.5 py-2.5">
+      <div className="mb-1.5 flex flex-wrap items-center gap-2">
+        <span className="label-xs text-teal-400">Coverage spread</span>
+        <span className="text-[10.5px] text-mist-500">
+          if <span className="font-semibold text-mist-300">{pick.short}</span> lands, what else follows
+        </span>
+        {reinforcing.length > 0 && (
+          <span className="num rounded bg-white/5 px-1.5 py-0.5 text-[9.5px] text-mist-400">
+            {reinforcing.length} raised
+          </span>
+        )}
+      </div>
+
+      <div className="grid gap-1 sm:grid-cols-2">
+        {visible.map((leg) => {
+          const meta = RELATION_META[leg.relation];
+          return (
+            <div
+              key={leg.key}
+              title={meta.hint}
+              className="flex items-center gap-2 rounded-md border border-white/6 bg-white/[0.02] px-2 py-1"
+            >
+              <span className={"h-1.5 w-1.5 shrink-0 rounded-full " + meta.dot} />
+              <span className="min-w-0 flex-1 truncate text-[11px] text-mist-200">{leg.short}</span>
+              <span className="num shrink-0 text-[11px] font-bold text-white">
+                {leg.implied ? "100%" : `${Math.round(leg.conditional * 100)}%`}
+              </span>
+              <span
+                className={
+                  "num w-[46px] shrink-0 text-right text-[9.5px] " +
+                  (leg.relation === "reinforcing"
+                    ? "text-lime-400"
+                    : leg.relation === "conflicting"
+                      ? "text-rose-400"
+                      : "text-mist-500")
+                }
+                title={`unconditional ${(leg.unconditional * 100).toFixed(0)}%`}
+              >
+                {leg.lift >= 0 ? "+" : ""}
+                {Math.round(leg.lift * 100)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[9.5px] text-mist-500">
+        <span>
+          <span className="num font-bold text-white">%</span> = probability given the pick
+        </span>
+        <span>
+          <span className="num font-bold text-mist-300">lift</span> = points the pick adds
+        </span>
+        {hidden > 0 && (
+          <button
+            onClick={() => setShowAll(true)}
+            className="font-semibold text-teal-400 underline decoration-teal-400/30 underline-offset-2 hover:decoration-teal-400"
+          >
+            +{hidden} more
+          </button>
+        )}
+      </div>
+
+      {reinforcing.length === 0 && (
+        <p className="mt-1.5 text-[10px] leading-relaxed text-amber-400/80">
+          Nothing here is meaningfully raised by this pick — treat it as a standalone bet.
+        </p>
+      )}
+    </div>
   );
 }

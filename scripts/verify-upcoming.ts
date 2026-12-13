@@ -169,13 +169,23 @@ else {
       fail(`${teamId}: banding lost ${live.length - stillOut.length - lapsed.length} records`);
     }
   }
-  const today = UPCOMING_ANALYSES[0];
-  if (march.availability.home === today.availability.home && march.availability.away === today.availability.away) {
-    // Not fatal on its own, but both sides identical to MD6 would mean no banding ran.
-    const dated = INJURIES.some(
-      (i) => (i.teamId === march.fixture.home || i.teamId === march.fixture.away) && i.etaDate
+  // Banding must actually move the number. Compare the same club's pressure on
+  // its MD6 date (where the board was compiled) against its MD7 date: if a club
+  // with a dated return reads identically on both, the banding never ran.
+  const clubs = [march.fixture.home, march.fixture.away];
+  const moved = clubs.filter((id) => {
+    const before = squadPressure(id, "2026-12-09");
+    const after = squadPressure(id, march.fixture.date);
+    return Math.abs(before - after) > 1e-9;
+  });
+  const hasDated = clubs.some((id) =>
+    INJURIES.some((i) => i.teamId === id && i.etaDate && i.status !== "returned")
+  );
+  if (hasDated && moved.length === 0) {
+    fail(
+      `${march.fixture.id}: neither club's pressure moved between the MD6 snapshot and ` +
+        `${march.fixture.date} despite dated returns`
     );
-    if (dated) fail(`${march.fixture.id}: availability identical to the matchday-6 snapshot`);
   }
   ok(`banded fixture: ${march.fixture.home}-${march.fixture.away} on ${march.fixture.date} ` +
      `uses availability ${(march.availability.home * 100).toFixed(0)}% / ${(march.availability.away * 100).toFixed(0)}%`);
