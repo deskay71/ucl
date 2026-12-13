@@ -38,6 +38,7 @@ import {
 } from "@/data/ucl";
 import {
   AVG_GOALS_PER_TEAM,
+  analyseAsOf,
   ELO_K,
   HOME_ADV_ELO,
   analyse,
@@ -65,6 +66,9 @@ export const DAY_ONE = "2026-12-08";
 export const DAY_TWO = "2026-12-09";
 
 const BLOCK: Fixture[] = MD6;
+
+/** Every result before the graded matchday — the board as it stood pre-kick-off. */
+const PRIOR = ALL_RESULTS.filter((r) => r.md < MATCHDAY);
 
 export const PLAYED: Fixture[] = BLOCK.filter((f) => f.date < DAY_TWO);
 export const TONIGHT: Fixture[] = BLOCK.filter((f) => f.date >= DAY_TWO);
@@ -102,16 +106,18 @@ export type GradedFixture = {
 /**
  * Grade day one.
  *
- * Deliberately uses `analyse` (the live model, MD1–5 table) rather than a
- * refit: that is literally the board the site showed before day one, so the
- * grade is a fair test of what a reader would have seen.
+ * Uses `analyseAsOf` with the pre-matchday result slice: that is exactly the
+ * board the site showed before day one, so the grade tests what a reader would
+ * actually have been given. It must not use `analyse`, which now prices off every
+ * completed result — grading MD6 with a model that already knows the MD6 scores
+ * would be marking your own homework.
  */
 function gradeDayOne(): GradedFixture[] {
   const out: GradedFixture[] = [];
   for (const f of PLAYED) {
     const r = resultFor(f);
     if (!r) continue;
-    const a = analyse(f);
+    const a = analyseAsOf(f, PRIOR);
     const pick = a.best;
     const cover = coverageLeg(a);
     const favourite = a.homeWin >= a.awayWin ? a.home : a.away;
@@ -264,7 +270,6 @@ function refit(results: Result[]): { elo: Record<string, number>; rates: Rates; 
   return { elo, rates, avgPerTeam };
 }
 
-const PRIOR = ALL_RESULTS.filter((r) => r.md < MATCHDAY);
 const PLAYED_RESULTS = PLAYED.map(resultFor).filter((r): r is Result => Boolean(r));
 const UPDATED = [...PRIOR, ...PLAYED_RESULTS];
 
@@ -291,7 +296,13 @@ export const ELO_MOVES = TEAMS.map((t) => ({
   .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 
 /** Current table, folding in the day-one results. */
-export function liveTable(results: Result[] = UPDATED) {
+/**
+ * The table as it now stands. Matchday 6 is complete, so this is simply every
+ * completed result — the same 108 rows the model prices from. `liveTable` still
+ * takes an explicit slice, because grading a matchday needs the state as it was
+ * *during* that matchday.
+ */
+export function liveTable(results: Result[] = ALL_RESULTS) {
   return TEAMS.map((t) => {
     const rows = results.filter((r) => r.home === t.id || r.away === t.id);
     let won = 0, drawn = 0, lost = 0, gf = 0, ga = 0;

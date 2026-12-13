@@ -33,7 +33,7 @@ export function KpiStrip() {
         label="Analysed fixtures"
         value={String(UPCOMING_ANALYSES.length)}
         accent="plain"
-        footer={<span>{elite} rated high conviction or better, MD6–8</span>}
+        footer={<span>{elite} rated high conviction or better, MD7–8</span>}
       />
       <Kpi
         label="Model avg. confidence"

@@ -60,7 +60,7 @@ const STEPS = [
     n: "08",
     title: "Monte Carlo qualification",
     body:
-      "4,000 simulated seasons over the remaining 54 fixtures (MD6–8) with a fixed seed. Each simulated table is sorted on points, then goal difference, then goals scored, and the finishing band (1–8, 9–24, 25–36) is tallied per club.",
+      "4,000 simulated seasons over the remaining 36 fixtures (MD7–8) with a fixed seed. Each simulated table is sorted on points, then goal difference, then goals scored, and the finishing band (1–8, 9–24, 25–36) is tallied per club.",
   },
   {
     n: "09",
@@ -78,7 +78,7 @@ const STEPS = [
 
 export default function ModelPage() {
   const sample = ANALYSES[0];
-  const totalFixtures = ALL_RESULTS.length + 54;
+  const totalFixtures = ALL_RESULTS.length + 36;
 
   return (
     <div className="space-y-5">
@@ -143,8 +143,8 @@ export default function ModelPage() {
             </div>
             <div className="px-4 py-3">
               <dl className="grid gap-2.5 sm:grid-cols-2">
-                <Prov k="Results" v={`${ALL_RESULTS.length} matches (MD1–5)`} note="Reconstructed per club and reconciled line-by-line against the official table: every club's W-D-L, goals for and goals against match UEFA's published figures exactly." />
-                <Prov k="Remaining fixtures" v="54 matches (MD6–8)" note="Full fixture list with kick-off times, venues and referees. All 54 are priced, each at its own date." />
+                <Prov k="Results" v={`${ALL_RESULTS.length} matches (MD1–6)`} note="Reconstructed per club and reconciled line-by-line against the official table: every club's W-D-L, goals for and goals against match UEFA's published figures exactly." />
+                <Prov k="Remaining fixtures" v="36 matches (MD7–8)" note="The rest of the league phase, with kick-off times, venues and referees. All 36 are priced, each at its own date." />
                 <Prov k="Availability" v={`${INJURIES.length} records`} note="Compiled from published team news and match sheets, 4–7 December 2026, with published return dates used to wind records down over time." />
                 <Prov k="Sentiment" v={`${SENTIMENT.length} stories`} note="Real published headlines, manually scored for direction and confidence." />
                 <Prov k="Prices" v="Model-estimated" note="Not live bookmaker quotes. No affiliate links, no stake recommendations." />
@@ -171,7 +171,7 @@ export default function ModelPage() {
               <Li>The model does not see official XIs, weather, travel, illness or referee tendencies.</Li>
               <Li>Injury records are point-in-time. A player marked “doubtful” may start, or may be ruled out after publication.</Li>
               <Li>Sentiment scoring is a human judgement. Two analysts would not score the same headline identically.</Li>
-              <Li>Qualification projections assume no further squad changes across MD6–8.</Li>
+              <Li>Qualification projections assume no further squad changes across MD7–8.</Li>
               <Li>Edges are measured against a modelled consensus, not a real bookmaker. They indicate disagreement, not guaranteed profit.</Li>
             </ul>
           </section>
@@ -183,7 +183,7 @@ export default function ModelPage() {
             <dl className="mt-2 space-y-1.5 text-[11.5px]">
               <Row k="Clubs modelled" v="36" />
               <Row k="Completed matches" v={String(ALL_RESULTS.length)} />
-              <Row k="Remaining fixtures" v="54" />
+              <Row k="Remaining fixtures" v="36" />
               <Row k="Total fixtures" v={String(totalFixtures)} />
               <Row k="Goals recorded" v={String(LEAGUE.goals)} />
               <Row k="Goals per match" v={AVG_GOALS_PER_MATCH.toFixed(2)} />

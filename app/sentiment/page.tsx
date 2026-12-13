@@ -9,7 +9,7 @@ import { Meter, SectionHeading, Tone } from "@/components/ui";
 export const metadata: Metadata = {
   title: "Sentiment feed · UCL Edge",
   description:
-    "Published stories shaping pre-matchday 6 sentiment across the Champions League league phase, scored and weighted.",
+    "Published stories shaping the matchday-7 board across the Champions League league phase, scored and weighted.",
 };
 
 export default function SentimentPage() {
@@ -81,7 +81,7 @@ export default function SentimentPage() {
                       <>
                         <span>·</span>
                         <span>
-                          MD6: {next.fixture.home === s.teamId ? `v ${next.away.short}` : `at ${next.home.short}`} —
+                          MD{next.fixture.md}: {next.fixture.home === s.teamId ? `v ${next.away.short}` : `at ${next.home.short}`} —
                           {" "}{pct(next.fixture.home === s.teamId ? next.homeWin : next.awayWin)} model win
                         </span>
                       </>

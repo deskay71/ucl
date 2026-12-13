@@ -11,7 +11,7 @@ import {
 import { simulateTournament, nameOf } from "@/lib/knockout";
 import { INJURIES, squadPressure } from "@/data/injuries";
 import { SENTIMENT } from "@/data/sentiment";
-import { DATA_META, MD6 } from "@/data/ucl";
+import { ALL_RESULTS, DATA_META, NEXT_MATCHDAY, CURRENT_FIXTURES, MD7 } from "@/data/ucl";
 import { KpiStrip } from "@/components/KpiStrip";
 import { Movers } from "@/components/Movers";
 import { Controls } from "@/components/Controls";
@@ -52,13 +52,14 @@ export default function Home() {
         <div className="relative grid gap-5 px-4 py-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Tone tone="info" size="xs">Drop · Matchday 6</Tone>
+              <Tone tone="info" size="xs">Matchday {NEXT_MATCHDAY}</Tone>
               <span className="num text-[11px] text-mist-400">
-                8–9 December 2026 · {MD6.length} fixtures · {DATA_META.stage}
+                {MD7[0].date === "2027-01-19" ? "19–20 January 2027" : MD7[0].date} ·{" "}
+                {CURRENT_FIXTURES.length} fixtures · {DATA_META.stage}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-lime-400/25 bg-lime-400/10 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-lime-400">
                 <span className="live-dot h-1.5 w-1.5 rounded-full bg-lime-400" />
-                MD1–5 verified
+                MD1–6 verified
               </span>
             </div>
 
@@ -71,7 +72,7 @@ export default function Home() {
             <p className="mt-2.5 max-w-2xl text-[13px] leading-relaxed text-mist-300">
               A pre-match research terminal for the {DATA_META.season} league phase. The model reads all{" "}
               {LEAGUE.matches} completed matches, {INJURIES.length} injury records and {SENTIMENT.length} published
-              stories, then prices all 54 remaining fixtures — matchdays 6, 7 and 8, plus the simulated road to the
+              stories, then prices the remaining fixtures — matchdays 7 and 8, plus the simulated road to the
               final. Every one gets 1X2, goals, BTTS, handicaps and clean sheets.
             </p>
 
@@ -236,14 +237,14 @@ export default function Home() {
               Every remaining fixture, fully decomposed
             </h2>
             <p className="mt-1 max-w-2xl text-[12.5px] leading-relaxed text-mist-400">
-              Matchdays 6, 7 and 8 — 54 fixtures, each priced at its own date. Open any fixture to see its Elo
-              ratings, attack/defence multipliers, availability adjustment, scoreline grid, market board and the
+              Matchdays 7 and 8 — 36 fixtures, each priced at its own date off all six completed matchdays. Open any
+              fixture to see its Elo ratings, attack/defence multipliers, availability adjustment, scoreline grid, market board and the
               sentiment stories attached to both clubs.
             </p>
           </div>
           <div className="flex items-center gap-2">
             <Tone tone="neutral" size="xs">Avg {AVG_GOALS_PER_MATCH.toFixed(2)} goals</Tone>
-            <Tone tone="neutral" size="xs">99 results modelled</Tone>
+            <Tone tone="neutral" size="xs">{ALL_RESULTS.length} results modelled</Tone>
           </div>
         </div>
         <Controls analyses={ANALYSES} byMatchday={ANALYSES_BY_MD} />

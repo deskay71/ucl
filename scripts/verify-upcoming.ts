@@ -17,7 +17,7 @@ import {
   nextFixtureFor,
 } from "@/lib/model";
 import { INJURIES, impactAt, squadPressure } from "@/data/injuries";
-import { MD6, MD7, MD8, TEAMS } from "@/data/ucl";
+import { MD6, MD7, MD8, NEXT_MATCHDAY, TEAMS } from "@/data/ucl";
 
 let failures = 0;
 const fail = (msg: string) => {
@@ -26,9 +26,16 @@ const fail = (msg: string) => {
 };
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
 
-// 1. Every remaining fixture is priced, once.
-if (UPCOMING_ANALYSES.length !== MD6.length + MD7.length + MD8.length) {
-  fail(`${UPCOMING_ANALYSES.length} analyses for ${MD6.length + MD7.length + MD8.length} fixtures`);
+// 0. The site must be pointed at the next matchday still to be played — this is
+//    the check that was missing when the board sat on a completed MD6.
+const playedThrough = [MD6, MD7, MD8].findIndex((md) => md[0].md >= NEXT_MATCHDAY);
+if (NEXT_MATCHDAY !== 7) fail(`NEXT_MATCHDAY is ${NEXT_MATCHDAY}, expected 7 after MD6 completed`);
+if (playedThrough !== 1) fail(`NEXT_MATCHDAY ${NEXT_MATCHDAY} does not line up with the fixture list`);
+
+// 1. Every remaining fixture is priced, once. MD6 is complete, so it is not on
+//    the board: nothing already played may carry a price.
+if (UPCOMING_ANALYSES.length !== MD7.length + MD8.length) {
+  fail(`${UPCOMING_ANALYSES.length} analyses for ${MD7.length + MD8.length} remaining fixtures`);
 } else {
   ok(`all ${UPCOMING_ANALYSES.length} remaining fixtures priced`);
 }
@@ -38,7 +45,7 @@ if (ids.size !== UPCOMING_ANALYSES.length) fail("duplicate fixture analyses");
 // 2. Each matchday bucket is complete and edge-sorted.
 for (const md of MATCHDAYS) {
   const list = ANALYSES_BY_MD[md];
-  const expected = [MD6, MD7, MD8][md - 6].length;
+  const expected = (md === 7 ? MD7 : MD8).length;
   if (list.length !== expected) fail(`MD${md}: ${list.length} analyses, expected ${expected}`);
   for (let i = 1; i < list.length; i += 1) {
     if (list[i - 1].best.edge < list[i].best.edge) {
@@ -47,46 +54,44 @@ for (const md of MATCHDAYS) {
     }
   }
 }
-if (failures === 0) ok("MD6/7/8 buckets complete and edge-sorted");
+if (failures === 0) ok("MD7/8 buckets complete and edge-sorted");
 
-// 3. Standard order: the ranked card is still the MD6 card.
-if (ANALYSES.length !== MD6.length) fail(`ranked card has ${ANALYSES.length} rows, expected ${MD6.length}`);
+// 3. The ranked card is the MD7 card — the next matchday, and only MD7.
+if (ANALYSES.length !== MD7.length) fail(`ranked card has ${ANALYSES.length} rows, expected ${MD7.length}`);
+if (ANALYSES.some((a) => a.fixture.md !== 7)) fail("ranked card mixes matchdays");
 
-// 4. Every club has exactly three remaining fixtures and a next match.
+// 4. Every club has exactly two remaining fixtures (MD7, MD8) and a next match.
 for (const t of TEAMS) {
   const list = fixturesForTeam(t.id);
-  if (list.length !== 3) fail(`${t.id}: ${list.length} remaining fixtures, expected 3`);
+  if (list.length !== 2) fail(`${t.id}: ${list.length} remaining fixtures, expected 2`);
   const nf = nextFixtureFor(t.id);
   if (!nf) fail(`${t.id}: no next fixture resolved`);
   else if (nf.fixture.id !== list[0].fixture.id) fail(`${t.id}: nextFixtureFor is not the earliest`);
-  else if (nf.fixture.md !== 6) fail(`${t.id}: next fixture is MD${nf.fixture.md}, expected MD6`);
+  else if (nf.fixture.md !== 7) fail(`${t.id}: next fixture is MD${nf.fixture.md}, expected MD7`);
 }
-if (failures === 0) ok("every club resolves a next fixture, and it is matchday 6");
+if (failures === 0) ok("every club resolves a next fixture, and it is matchday 7");
 
-// 5. Real Madrid specifically: the fixture after Arsenal is January, not December.
+// 5. Real Madrid specifically: Arsenal was matchday 6 and is now *played*, so
+//    the next fixture must be the January matchday 7 game, on 2027-01-19.
 const rma = fixturesForTeam("RMA");
-if (rma.length !== 3) fail(`RMA: ${rma.length} remaining fixtures`);
+if (rma.length !== 2) fail(`RMA: ${rma.length} remaining fixtures, expected 2`);
 else {
-  const [a, b, c] = rma;
-  if (a.fixture.away !== "RMA" || a.fixture.home !== "ARS") {
-    fail(`RMA next fixture is ${a.fixture.home}-${a.fixture.away}, expected Arsenal at home`);
-  }
+  const [a, b] = rma;
+  if (a.fixture.md !== 7) fail(`RMA next fixture is MD${a.fixture.md}, expected MD7`);
+  if (a.fixture.date !== "2027-01-19") fail(`RMA next fixture is ${a.fixture.date}, expected 2027-01-19`);
+  if (b.fixture.md !== 8) fail(`RMA second remaining fixture is MD${b.fixture.md}`);
   if (b.fixture.date <= a.fixture.date) fail("RMA fixtures are not in date order");
-  if (b.fixture.md !== 7) fail(`RMA fixture after Arsenal is MD${b.fixture.md}`);
-  if (!(b.fixture.home === "RMA" || b.fixture.away === "RMA")) fail("MD7 row does not involve RMA");
-  if (b.fixture.date <= "2026-12-31") fail(`RMA post-Arsenal fixture is ${b.fixture.date}, expected 2027`);
-  if (c.fixture.md !== 8) fail(`RMA third remaining fixture is MD${c.fixture.md}`);
-  ok(`Real Madrid: MD6 ${a.fixture.home === "ARS" ? "at Arsenal" : a.fixture.home}, ` +
-     `MD7 ${b.fixture.home}-${b.fixture.away} ${b.fixture.date}, MD8 ${c.fixture.home}-${c.fixture.away} ${c.fixture.date}`);
+  ok(`Real Madrid: MD7 ${a.fixture.home}-${a.fixture.away} ${a.fixture.date}, ` +
+     `MD8 ${b.fixture.home}-${b.fixture.away} ${b.fixture.date}`);
 }
 
-// 5b. All 36 clubs, not just Real Madrid: three remaining fixtures each, every
-// one priced, with the club's own win probability defined for each matchday.
+// 5b. All 36 clubs, not just Real Madrid: two remaining fixtures each (MD7 and
+// MD8), every one priced, with the club's own win probability defined.
 let clubsComplete = 0;
 for (const t of TEAMS) {
   const list = fixturesForTeam(t.id);
   const mds = new Set(list.map((a) => a.fixture.md));
-  if (![6, 7, 8].every((m) => mds.has(m))) {
+  if (![7, 8].every((m) => mds.has(m))) {
     fail(`${t.id}: remaining matchdays are ${[...mds].join(",")}`);
     continue;
   }
@@ -97,7 +102,7 @@ for (const t of TEAMS) {
   clubsComplete += 1;
 }
 if (clubsComplete === TEAMS.length) {
-  ok(`all ${TEAMS.length} clubs have three priced remaining fixtures`);
+  ok(`all ${TEAMS.length} clubs have two priced remaining fixtures`);
 } else {
   fail(`${clubsComplete}/${TEAMS.length} clubs complete`);
 }

@@ -17,6 +17,7 @@
 import {
   ALL_RESULTS,
   RESULTS_BEFORE_MD6,
+  NEXT_MATCHDAY,
   MD6,
   MD7,
   MD8,
@@ -47,10 +48,15 @@ export type TableRow = {
 /**
  * Build the league table straight from results — never typed in by hand.
  *
- * `results` defaults to the pre-matchday view. The live (in-progress) table is
- * built in `lib/matchday.ts`, which folds in the night-one scores.
+ * `results` defaults to *every completed result*. The board must re-price the
+ * moment a matchday is compiled: a model frozen at a pre-matchday snapshot keeps
+ * quoting prices as if those six games had never happened, which is exactly the
+ * staleness this dataset is checked against (`DATA_META.matchday`).
+ *
+ * Anything that needs the old snapshot — the walk-forward backtest, the
+ * matchday-6 grading in `lib/matchday.ts` — passes its own `results` slice.
  */
-export function buildTable(results: Result[] = RESULTS_BEFORE_MD6): TableRow[] {
+export function buildTable(results: Result[] = ALL_RESULTS): TableRow[] {
   const rows = new Map<string, TableRow>();
   for (const t of TEAMS) {
     rows.set(t.id, {
@@ -103,8 +109,8 @@ export const tableById = Object.fromEntries(TABLE.map((r) => [r.team.id, r]));
 export const leagueRank = Object.fromEntries(TABLE.map((r, i) => [r.team.id, i + 1]));
 
 /** League-wide scoring environment, used for normalising attack/defence. */
-const TOTAL_GOALS = RESULTS_BEFORE_MD6.reduce((s, r) => s + r.hg + r.ag, 0);
-const TOTAL_MATCHES = RESULTS_BEFORE_MD6.length;
+const TOTAL_GOALS = ALL_RESULTS.reduce((s, r) => s + r.hg + r.ag, 0);
+const TOTAL_MATCHES = ALL_RESULTS.length;
 export const AVG_GOALS_PER_MATCH = TOTAL_GOALS / TOTAL_MATCHES;
 export const AVG_GOALS_PER_TEAM = AVG_GOALS_PER_MATCH / 2;
 
@@ -120,15 +126,15 @@ export function initialElo(t: Team): number {
 }
 
 /**
- * Ratings, rates and the league environment are all frozen at the *pre-matchday*
- * snapshot. That is deliberate: matchday 6 is in flight, so pricing its fixtures
- * against a table that already contains half of matchday 6 would be circular.
- * `lib/matchday.ts` layers the in-play update on top.
+ * Ratings, rates and the league environment are run over every completed
+ * result, so the board always reflects the latest compiled matchday. A fixture
+ * is only ever priced *after* its own matchday is complete, so no result can
+ * leak into its own price.
  */
 export const ELO: Record<string, number> = (() => {
   const elo: Record<string, number> = {};
   for (const t of TEAMS) elo[t.id] = initialElo(t);
-  for (const r of RESULTS_BEFORE_MD6) {
+  for (const r of ALL_RESULTS) {
     const h = elo[r.home];
     const a = elo[r.away];
     const expH = 1 / (1 + Math.pow(10, (a - (h + HOME_ADV_ELO)) / 400));
@@ -170,6 +176,61 @@ const RATES: Record<string, Rates> = (() => {
 
 export const attackRate = (id: string) => RATES[id]?.att ?? 1;
 export const defenceRate = (id: string) => RATES[id]?.def ?? 1;
+
+// ── Honest re-pricing: a snapshot that cannot see its own results ─────────────
+//
+// The live board prices off every completed result (see `buildTable`). Grading a
+// matchday needs the opposite: the ratings exactly as they stood *before* that
+// matchday kicked off. `analyseAsOf` is that path, and it is the only one the
+// grader uses, so a price can never be scored against a model that already knew
+// the score.
+
+type Snapshot = {
+  elo: Record<string, number>;
+  rates: Record<string, Rates>;
+  avgPerTeam: number;
+};
+
+function snapshot(results: Result[]): Snapshot {
+  const elo: Record<string, number> = {};
+  for (const t of TEAMS) elo[t.id] = initialElo(t);
+  for (const r of results) {
+    const h = elo[r.home];
+    const a = elo[r.away];
+    const expH = 1 / (1 + Math.pow(10, (a - (h + HOME_ADV_ELO)) / 400));
+    const actualH = r.hg > r.ag ? 1 : r.hg < r.ag ? 0 : 0.5;
+    const mult = Math.log(Math.abs(r.hg - r.ag) + 1) + 1;
+    const delta = K * mult * (actualH - expH);
+    elo[r.home] = h + delta;
+    elo[r.away] = a - delta;
+  }
+
+  const tally: Record<string, { gf: number; ga: number; played: number }> = {};
+  for (const t of TEAMS) tally[t.id] = { gf: 0, ga: 0, played: 0 };
+  let goals = 0;
+  for (const r of results) {
+    tally[r.home].gf += r.hg;
+    tally[r.home].ga += r.ag;
+    tally[r.home].played += 1;
+    tally[r.away].gf += r.ag;
+    tally[r.away].ga += r.hg;
+    tally[r.away].played += 1;
+    goals += r.hg + r.ag;
+  }
+  const avgPerTeam = results.length ? goals / results.length / 2 : AVG_GOALS_PER_TEAM;
+  const shrink = 0.72;
+  const rates: Record<string, Rates> = {};
+  for (const t of TEAMS) {
+    const row = tally[t.id];
+    rates[t.id] = row.played
+      ? {
+          att: shrink * (row.gf / row.played / avgPerTeam) + (1 - shrink),
+          def: shrink * (row.ga / row.played / avgPerTeam) + (1 - shrink),
+        }
+      : { att: 1, def: 1 };
+  }
+  return { elo, rates, avgPerTeam };
+}
 
 /**
  * Mean availability across the clubs whose team news has actually been compiled.
@@ -263,14 +324,31 @@ export function xgFromRatings(p: {
 }
 
 export function expectedGoals(fixture: Fixture): XG {
+  return expectedGoalsFrom(fixture, {
+    att: attackRate,
+    def: defenceRate,
+    eloProb: eloWinProb,
+    avgPerTeam: AVG_GOALS_PER_TEAM,
+  });
+}
+
+type Raters = {
+  att: (id: string) => number;
+  def: (id: string) => number;
+  eloProb: (home: string, away: string) => number;
+  avgPerTeam: number;
+};
+
+/** `expectedGoals` against any rating set — live table or a historical snapshot. */
+export function expectedGoalsFrom(fixture: Fixture, r: Raters): XG {
   const { home, away } = fixture;
   const { home: lh, away: la } = xgFromRatings({
-    attH: attackRate(home),
-    defH: defenceRate(home),
-    attA: attackRate(away),
-    defA: defenceRate(away),
-    pHome: eloWinProb(home, away),
-    avgPerTeam: AVG_GOALS_PER_TEAM,
+    attH: r.att(home),
+    defH: r.def(home),
+    attA: r.att(away),
+    defA: r.def(away),
+    pHome: r.eloProb(home, away),
+    avgPerTeam: r.avgPerTeam,
     availH: availabilityFactor(home, fixture.date),
     availA: availabilityFactor(away, fixture.date),
     sentiH: netSentiment(home),
@@ -606,7 +684,37 @@ export type MatchAnalysis = {
 };
 
 export function analyse(fixture: Fixture): MatchAnalysis {
-  const xg = expectedGoals(fixture);
+  return assemble(fixture, {
+    att: attackRate,
+    def: defenceRate,
+    eloProb: eloWinProb,
+    avgPerTeam: AVG_GOALS_PER_TEAM,
+  });
+}
+
+/**
+ * Price a fixture off a `results` slice only — the board exactly as it stood
+ * before that matchday kicked off. Used to grade a completed matchday without
+ * letting its own scores leak into the price it is scored against.
+ */
+export function analyseAsOf(fixture: Fixture, results: Result[]): MatchAnalysis {
+  const snap = snapshot(results);
+  const eloProb = (home: string, away: string) => {
+    const h = snap.elo[home] + HOME_ADV_ELO;
+    const a = snap.elo[away];
+    return 1 / (1 + Math.pow(10, (a - h) / 400));
+  };
+  return assemble(fixture, {
+    att: (id) => snap.rates[id]?.att ?? 1,
+    def: (id) => snap.rates[id]?.def ?? 1,
+    eloProb,
+    avgPerTeam: snap.avgPerTeam,
+  });
+}
+
+/** Shared body of `analyse` / `analyseAsOf`: one pipeline, two rating sources. */
+function assemble(fixture: Fixture, raters: Raters): MatchAnalysis {
+  const xg = expectedGoalsFrom(fixture, raters);
   const grid = scoreGrid(xg.home, xg.away);
   const markets = marketsFor(fixture, grid);
   const home = teamById[fixture.home];
@@ -667,33 +775,31 @@ export function analyse(fixture: Fixture): MatchAnalysis {
 }
 
 /**
- * Every remaining fixture on the calendar, priced with the same pipeline.
+ * Every fixture still to be played, priced with the same pipeline.
  *
- * MD6 is the immediate card; MD7 and MD8 are the rest of the league phase. They
- * are priced at their own future dates, so an injury with a published return
- * date is wound down rather than treated as still active in January.
+ * Matchday 6 is complete, so the calendar now starts at MD7 and runs to the end
+ * of the league phase. Nothing already played is priced: quoting a price for a
+ * match whose result is known is not a prediction, it is a leak.
  */
-export const UPCOMING: Fixture[] = [...MD6, ...MD7, ...MD8];
+export const UPCOMING: Fixture[] = [...MD7, ...MD8];
 
 export const UPCOMING_ANALYSES: MatchAnalysis[] = UPCOMING.map(analyse);
 
-/** The card, highest edge first — the league phase's next matchday. */
-export const ANALYSES: MatchAnalysis[] = MD6.map(analyse).sort(
-  (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
-);
+const byEdge = (a: MatchAnalysis, b: MatchAnalysis) =>
+  b.best.edge - a.best.edge || b.confidence - a.confidence;
+
+/** The card, highest edge first — the league phase's next matchday (MD7). */
+export const ANALYSES: MatchAnalysis[] = UPCOMING_ANALYSES.filter(
+  (a) => a.fixture.md === NEXT_MATCHDAY
+).sort(byEdge);
 
 /** Grouped by matchday, each already edge-sorted. Used by the fixture board. */
 export const ANALYSES_BY_MD: Record<number, MatchAnalysis[]> = {
-  6: ANALYSES,
-  7: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 7).sort(
-    (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
-  ),
-  8: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 8).sort(
-    (a, b) => b.best.edge - a.best.edge || b.confidence - a.confidence
-  ),
+  7: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 7).sort(byEdge),
+  8: UPCOMING_ANALYSES.filter((a) => a.fixture.md === 8).sort(byEdge),
 };
 
-export const MATCHDAYS = [6, 7, 8] as const;
+export const MATCHDAYS = [7, 8] as const;
 
 /**
  * A club's next fixture, chronologically.
@@ -721,7 +827,7 @@ export function fixturesForTeam(teamId: string): MatchAnalysis[] {
   );
 }
 
-/** Kept for the matchday-6 card; prefer nextFixtureFor for "next match". */
+/** Kept for the historical matchday-6 card; prefer nextFixtureFor for "next match". */
 export const analysisForTeam = (teamId: string) =>
   ANALYSES.find((a) => a.fixture.home === teamId || a.fixture.away === teamId);
 
@@ -774,7 +880,9 @@ export type SeasonSimulation = {
 };
 
 export function projectSeasonDetailed(runs = RUNS): SeasonSimulation {
-  const remaining = [...MD6, ...MD7, ...MD8];
+  // Only unplayed fixtures are simulated: the starting table already contains
+  // the MD6 results, so including MD6 here would count 18 games twice.
+  const remaining = [...MD7, ...MD8];
   const base = Object.fromEntries(TABLE.map((r) => [r.team.id, r]));
 
   // Pre-compute per-fixture lambdas so the loop stays cheap.
@@ -849,7 +957,7 @@ export const projectionById = Object.fromEntries(PROJECTIONS.map((p) => [p.teamI
  * Fixed at the pre-matchday snapshot so every page quotes the same baseline.
  * The in-play view (including the night-one results) lives in `lib/matchday.ts`.
  */
-export function leagueStats(results: Result[] = RESULTS_BEFORE_MD6) {
+export function leagueStats(results: Result[] = ALL_RESULTS) {
   const goals = results.reduce((s, r) => s + r.hg + r.ag, 0);
   const homeWins = results.filter((r) => r.hg > r.ag).length;
   const draws = results.filter((r) => r.hg === r.ag).length;

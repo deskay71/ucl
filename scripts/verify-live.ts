@@ -7,7 +7,8 @@
  *
  * Run with `npm run verify:live`.
  */
-import { MD6_NIGHT_ONE, MD6, RESULTS_BY_MD, TEAMS, teamById } from "@/data/ucl";
+import { MD6_NIGHT_ONE,
+  MD6_NIGHT_TWO, MD6, RESULTS_BY_MD, TEAMS, teamById } from "@/data/ucl";
 import {
   GRADED,
   LIVE_TABLE,
@@ -50,8 +51,12 @@ for (const f of PLAYED) {
   const r = RESULTS_BY_MD[6]?.find((x) => x.home === f.home && x.away === f.away);
   if (!r) fail(`${f.id} is marked played but has no result`);
 }
-if (RESULTS_BY_MD[6]?.length !== MD6_NIGHT_ONE.length) {
-  fail(`RESULTS_BY_MD[6] has ${RESULTS_BY_MD[6]?.length} rows, expected ${MD6_NIGHT_ONE.length}`);
+// Matchday 6 is complete, so the result set must hold both nights — 18 rows.
+if (RESULTS_BY_MD[6]?.length !== MD6_NIGHT_ONE.length + MD6_NIGHT_TWO.length) {
+  fail(
+    `RESULTS_BY_MD[6] has ${RESULTS_BY_MD[6]?.length} rows, ` +
+      `expected ${MD6_NIGHT_ONE.length + MD6_NIGHT_TWO.length}`
+  );
 }
 const seen = new Set<string>();
 for (const r of MD6_NIGHT_ONE) {
@@ -152,7 +157,7 @@ if (failures === 0) ok(`${TRENDS.length} trend lines computed from the result se
 // 9. The live table must reconcile with the result set club by club.
 let reconciled = 0;
 for (const row of LIVE_TABLE) {
-  const mine = [...MD6_NIGHT_ONE];
+  const mine = [...MD6_NIGHT_ONE, ...MD6_NIGHT_TWO];
   const priorGames = 5;
   const played = priorGames + mine.filter((r) => r.home === row.team.id || r.away === row.team.id).length;
   if (row.played !== played) fail(`${row.team.id}: live table shows ${row.played} played, expected ${played}`);

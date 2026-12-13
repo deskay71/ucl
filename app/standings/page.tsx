@@ -29,7 +29,7 @@ export default function StandingsPage() {
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow="Verified · MD1–5"
+        eyebrow="Verified · MD1–6"
         title="2026/27 league phase table"
         sub={`Reconstructed from all ${LEAGUE.matches} completed matches and reconciled line-by-line against UEFA's published table (updated ${DATA_META.tableUpdated}). Positions 1–8 go straight to the round of 16; 9–24 enter the knockout playoff; 25–36 are eliminated.`}
         right={<Tone tone="good" size="xs">{LEAGUE.goals} goals · {LEAGUE.goalsPerMatch}/match</Tone>}
@@ -145,7 +145,7 @@ export default function StandingsPage() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-white/8 px-4 py-3">
           <h2 className="text-[14px] font-bold text-white">Qualification projections</h2>
           <span className="text-[11px] text-mist-400">
-            4,000 Monte Carlo seasons over the remaining 54 fixtures (MD6–8)
+            4,000 Monte Carlo seasons over the remaining 36 fixtures (MD7–8)
           </span>
           <Tone tone="info" size="xs" >Seed 20261208</Tone>
         </div>
@@ -204,7 +204,7 @@ export default function StandingsPage() {
           </table>
         </div>
         <div className="border-t border-white/8 px-4 py-2 text-[10.5px] leading-relaxed text-mist-500">
-          Projections simulate MD6–8 with the same Poisson means used across the terminal, including current
+          Projections simulate MD7–8 with the same Poisson means used across the terminal, including current
           injury state. They assume no further squad changes, so treat clubs with ongoing injury crises as
           slightly optimistic. League scoring environment: {AVG_GOALS_PER_MATCH.toFixed(2)} goals per match.
         </div>
