@@ -211,9 +211,9 @@ export default function StandingsPage() {
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="Highest scoring club" value={`${TABLE.slice().sort((a, b) => b.gf - a.gf)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => b.gf - a.gf)[0].gf} goals in 5`} />
-        <Fact label="Best defence" value={`${TABLE.slice().sort((a, b) => a.ga - b.ga)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => a.ga - b.ga)[0].ga} conceded in 5`} />
-        <Fact label="Worst defence" value={`${TABLE.slice().sort((a, b) => b.ga - a.ga)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => b.ga - a.ga)[0].ga} conceded in 5`} />
+        <Fact label="Highest scoring club" value={`${TABLE.slice().sort((a, b) => b.gf - a.gf)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => b.gf - a.gf)[0].gf} goals in ${TABLE[0].played}`} />
+        <Fact label="Best defence" value={`${TABLE.slice().sort((a, b) => a.ga - b.ga)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => a.ga - b.ga)[0].ga} conceded in ${TABLE[0].played}`} />
+        <Fact label="Worst defence" value={`${TABLE.slice().sort((a, b) => b.ga - a.ga)[0].team.short}`} sub={`${TABLE.slice().sort((a, b) => b.ga - a.ga)[0].ga} conceded in ${TABLE[0].played}`} />
         <Fact label="Draws in the phase" value={String(LEAGUE.draws)} sub={`of ${LEAGUE.matches} matches · ${Math.round((LEAGUE.draws / LEAGUE.matches) * 100)}%`} />
       </section>
     </div>
