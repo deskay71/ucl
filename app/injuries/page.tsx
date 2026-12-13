@@ -187,12 +187,24 @@ export default function InjuriesPage() {
       </div>
 
       <section className="panel px-4 py-3">
-        <h2 className="text-[13px] font-bold text-white">Clubs not yet compiled</h2>
+        <h2 className="text-[13px] font-bold text-white">
+          Clubs not yet compiled ({uncompiled.length} of 36)
+        </h2>
         <p className="mt-1.5 text-[10.5px] leading-relaxed text-mist-400">
           These {uncompiled.length} clubs have no team-news records in this dataset. That is a gap in
           coverage, not evidence that the squad is fit — the model treats their availability as
           unknown and marks them &ldquo;Not compiled&rdquo; wherever squad pressure is shown. They are
           listed here so the gap is visible instead of looking like a clean bill of health.
+        </p>
+        <p className="mt-2 rounded-md border border-teal-400/20 bg-teal-400/[0.06] px-2.5 py-2 text-[10.5px] leading-relaxed text-mist-300">
+          <span className="font-semibold text-teal-400">How this board is sourced.</span> Coverage was
+          expanded on 13 December from UEFA.com&rsquo;s official matchday squad lists and predicted
+          line-ups, the Premier Injuries and Squawka daily trackers, RotoWire team pages, SoccerNews
+          league feeds, and club or regional outlets (Bundesliga.com, Mundo Deportivo, ABC Sevilla).
+          Reporting attributed to Fabrizio Romano is used where a club or manager has corroborated it —
+          his 11 December update on Zubimendi&rsquo;s return, for example. Each record carries its own
+          source and date, and the aggregation sites are only ever used for <em>facts</em>: who is out,
+          since when, expected back when. A date is a media estimate unless a club confirmed it.
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {uncompiled.map((t) => (

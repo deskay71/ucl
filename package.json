@@ -15,7 +15,8 @@
     "verify:live": "tsx scripts/verify-live.ts",
     "verify:side-stats": "tsx scripts/verify-side-stats.ts",
     "ingest:side-stats": "python3 scripts/ingest-side-stats.py",
-    "verify:injuries": "tsx scripts/verify-injuries.ts"
+    "verify:injuries": "tsx scripts/verify-injuries.ts",
+    "verify:coverage": "tsx scripts/verify-coverage.ts"
   },
   "dependencies": {
     "next": "16.5.0",

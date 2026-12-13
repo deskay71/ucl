@@ -503,10 +503,14 @@ export function marketsFor(fixture: Fixture, grid: ScoreGrid): Market[] {
       if (y >= x) awayDC += p;
       if (x > y && y === 0) homeWinNil += p;
       if (y > x && x === 0) awayWinNil += p;
-      if (x + y > 1.5) homeOver15 += p;
-      if (y + x > 1.5) awayOver15 += p;
-      if (x + y < 2.5) homeUnder25 += p;
-      if (y + x < 2.5) awayUnder25 += p;
+      // Team totals are that team's own goals, not the match total. These four
+      // were previously computed from x + y, which made "Home Over 1.5" an exact
+      // duplicate of match "Over 1.5" while `settles()` graded it on the home
+      // score alone — so the price and the grade disagreed on every fixture.
+      if (x > 1.5) homeOver15 += p;
+      if (y > 1.5) awayOver15 += p;
+      if (x < 2.5) homeUnder25 += p;
+      if (y < 2.5) awayUnder25 += p;
       scores.push({ s: `${x}–${y}`, p });
     }
   }
