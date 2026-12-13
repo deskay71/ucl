@@ -192,7 +192,7 @@ export function Movers() {
 
       <div className="border-t border-white/8 bg-white/[0.015] px-4 py-2 text-[10.5px] text-mist-500">
         Deltas show modelled probability movement for the named club, not a bookmaker line move. League baseline
-        after MD5: {LEAGUE.goalsPerMatch} goals per game, {LEAGUE.bttsPct}% BTTS, {LEAGUE.cleanSheetPct}% clean sheets.
+        after MD6: {LEAGUE.goalsPerMatch} goals per game, {LEAGUE.bttsPct}% BTTS, {LEAGUE.cleanSheetPct}% clean sheets.
       </div>
     </section>
   );
