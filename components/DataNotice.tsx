@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DATA_META } from "@/data/ucl";
+import { ALL_RESULTS, DATA_META } from "@/data/ucl";
 
 export function DataNotice({ compact = false }: { compact?: boolean }) {
   return (
@@ -21,7 +21,7 @@ export function DataNotice({ compact = false }: { compact?: boolean }) {
         computed by this model.
       </span>
       <span className="ml-auto text-mist-500">
-        MD1–5 verified {DATA_META.tableUpdated} · MD6 night one reconciled · compiled {DATA_META.datasetCompiled}
+        MD1–6 verified {DATA_META.tableUpdated} · {ALL_RESULTS.length} results reconciled · compiled {DATA_META.datasetCompiled}
       </span>
     </div>
   );

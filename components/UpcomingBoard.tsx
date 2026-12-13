@@ -33,7 +33,7 @@ export function UpcomingBoard() {
   const fixtures = useMemo(() => {
     const base =
       md === "all"
-        ? [...ANALYSES_BY_MD[6], ...ANALYSES_BY_MD[7], ...ANALYSES_BY_MD[8]]
+        ? MATCHDAYS.flatMap((m) => ANALYSES_BY_MD[m] ?? [])
         : typeof md === "number"
           ? ANALYSES_BY_MD[md]
           : [];
@@ -67,12 +67,12 @@ export function UpcomingBoard() {
 
   const visibleClubs = clubs.filter((c) => matchTeam(c.team.name, c.team.venue));
 
+  // Counts and columns are both driven by the matchdays actually being priced,
+  // so a completed matchday vanishes from the board instead of showing dashes.
   const counts = {
-    all: Object.values(ANALYSES_BY_MD).reduce((s, list) => s + list.length, 0),
-    6: ANALYSES_BY_MD[6].length,
-    7: ANALYSES_BY_MD[7].length,
-    8: ANALYSES_BY_MD[8].length,
-  };
+    all: MATCHDAYS.reduce((s, m) => s + (ANALYSES_BY_MD[m]?.length ?? 0), 0),
+  } as Record<string, number> & Record<number, number>;
+  for (const m of MATCHDAYS) counts[m] = ANALYSES_BY_MD[m]?.length ?? 0;
 
   return (
     <div className="panel overflow-hidden">
@@ -98,7 +98,7 @@ export function UpcomingBoard() {
             >
               {k === "all" ? "All" : k === "teams" ? "All 36 clubs" : `MD${k}`}
               <span className="num ml-1 text-[9.5px] text-mist-500">
-                {k === "all" ? counts.all : k === "teams" ? TEAMS.length : counts[k as 6 | 7 | 8]}
+                {k === "all" ? counts.all : k === "teams" ? TEAMS.length : counts[k as number]}
               </span>
             </button>
           ))}
@@ -124,9 +124,11 @@ export function UpcomingBoard() {
             <div className="hidden items-center gap-2 px-4 py-1.5 text-[9px] uppercase tracking-wider text-mist-500 sm:flex">
               <span className="w-6">#</span>
               <span className="flex-1">Club</span>
-              <span className="w-[72px] text-center">MD6</span>
-              <span className="w-[72px] text-center">MD7</span>
-              <span className="w-[72px] text-center">MD8</span>
+              {MATCHDAYS.map((m) => (
+                <span key={m} className="w-[72px] text-center">
+                  MD{m}
+                </span>
+              ))}
               <span className="w-14 text-right">Top-8</span>
             </div>
             {visibleClubs.map((c) => (
@@ -144,7 +146,7 @@ export function UpcomingBoard() {
                     </span>
                   )}
                 </Link>
-                {[6, 7, 8].map((m) => {
+                {MATCHDAYS.map((m) => {
                   const f = c.fixtures.find((x) => x.fixture.md === m);
                   if (!f) {
                     return (
@@ -221,7 +223,7 @@ export function UpcomingBoard() {
       <div className="border-t border-white/8 px-4 py-2 text-[10.5px] leading-relaxed text-mist-500">
         {md === "teams"
           ? "Every club in the phase, its three remaining fixtures and the model's win probability in each. Percentages are for that club, home or away. Red pressure flags show squad availability at the next kick-off, not at the day the team news was published."
-          : "Home / draw / away probabilities, then the edge on the model's best pick. Matchday 7 and 8 prices carry more uncertainty than matchday 6: they assume the current strength ratings and the matchday-6 team news, with only published return dates applied."}{" "}
+          : "Home / draw / away probabilities, then the edge on the model's best pick. Matchday 7 and 8 prices assume the current strength ratings, built from all six completed matchdays, plus the matchday-6 team news with only published return dates applied."}{" "}
         <Link href="/model" className="font-semibold text-teal-400 hover:underline">
           Methodology →
         </Link>

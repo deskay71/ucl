@@ -197,11 +197,11 @@ export const MD5: Result[] = [
  *
  * Nine of the eighteen MD6 fixtures. Scores confirmed against two independent
  * published scoreboards (ESPN and Telecom Asia, both matched to UEFA's player-
- * of-the-match list) on 9 December 2026.
+ * on 10 December 2026.
  *
- * The other nine were still to kick off at the time of writing, so they stay in
- * `MD6` below as scheduled fixtures. That split is what `lib/matchday.ts` uses
- * to grade the first night and re-price the second.
+ * Matchday 6 is now COMPLETE. Both nights are recorded; `MD6` below is kept as
+ * the fixture list (kick-off times, venues, referees) and no longer represents
+ * unplayed matches.
  */
 export const MD6_NIGHT_ONE: Result[] = [
   { md: 6, date: "2026-12-08", home: "VIK", away: "FEY", hg: 3, ag: 2 },
@@ -215,8 +215,27 @@ export const MD6_NIGHT_ONE: Result[] = [
   { md: 6, date: "2026-12-08", home: "NAP", away: "CLU", hg: 2, ag: 1 },
 ];
 
-/** Everything played so far: MD1–5 plus matchday 6 night one. */
-export const ALL_RESULTS: Result[] = [...MD1, ...MD2, ...MD3, ...MD4, ...MD5, ...MD6_NIGHT_ONE];
+/**
+ * Matchday 6, night two — 9 December 2026. Nine fixtures, 26 goals.
+ * Cross-checked against AP, Reuters, BBC and the OneFootball post-matchday
+ * table, and reconciled to the official standings by `verify-data.ts`.
+ */
+export const MD6_NIGHT_TWO: Result[] = [
+  { md: 6, date: "2026-12-09", home: "BET", away: "COM", hg: 0, ag: 0 },
+  { md: 6, date: "2026-12-09", home: "SLO", away: "SHK", hg: 0, ag: 3 },
+  { md: 6, date: "2026-12-09", home: "ARS", away: "RMA", hg: 2, ag: 4 },
+  { md: 6, date: "2026-12-09", home: "BVB", away: "INT", hg: 2, ag: 1 },
+  { md: 6, date: "2026-12-09", home: "LASK", away: "FEN", hg: 2, ag: 2 },
+  { md: 6, date: "2026-12-09", home: "LIV", away: "POR", hg: 1, ag: 2 },
+  { md: 6, date: "2026-12-09", home: "PSV", away: "ATM", hg: 1, ag: 1 },
+  { md: 6, date: "2026-12-09", home: "RCL", away: "BOD", hg: 4, ag: 0 },
+  { md: 6, date: "2026-12-09", home: "VFB", away: "LIL", hg: 0, ag: 1 },
+];
+
+/** Everything played so far: all eight matchdays to date. */
+export const ALL_RESULTS: Result[] = [
+  ...MD1, ...MD2, ...MD3, ...MD4, ...MD5, ...MD6_NIGHT_ONE, ...MD6_NIGHT_TWO,
+];
 
 /** Results completed before the currently in-flight matchday. */
 export const RESULTS_BEFORE_MD6: Result[] = [...MD1, ...MD2, ...MD3, ...MD4, ...MD5];
@@ -227,7 +246,7 @@ export const RESULTS_BY_MD: Record<number, Result[]> = {
   3: MD3,
   4: MD4,
   5: MD5,
-  6: MD6_NIGHT_ONE,
+  6: [...MD6_NIGHT_ONE, ...MD6_NIGHT_TWO],
 };
 
 /** A scheduled Matchday 6 fixture (8/9 December 2026). */
@@ -319,14 +338,42 @@ export const MD8: Fixture[] = [
 export const DATA_META = {
   season: "2026/27",
   competition: "UEFA Champions League",
-  stage: "League phase · Matchday 6",
-  matchday: 6,
-  lastCompletedMatchday: 5,
-  tableUpdated: "2026-11-25",
-  datasetCompiled: "2026-12-07",
+  stage: "League phase · Matchday 7",
+  matchday: 7,
+  lastCompletedMatchday: 6,
+  tableUpdated: "2026-12-10",
+  datasetCompiled: "2026-12-13",
   sources: [
     "UEFA.com — 2026/27 league phase fixtures & results",
     "Wikipedia — 2026–27 UEFA Champions League league phase table",
     "Sports Mole / ESPN / Liverpool.com — MD6 team news (4–7 Dec 2026)",
+    "AP / Reuters / BBC Sport — MD6 night two results (9 Dec 2026)",
+    "OneFootball — league table after Matchday 6",
   ],
 };
+
+/**
+ * The matchday the site should be showing: the earliest one with fixtures still
+ * unplayed. Derived from the recorded results and the fixture lists, so it
+ * advances by itself the moment a matchday's scores are compiled — there is no
+ * constant anyone has to remember to bump.
+ *
+ * This is precisely what went wrong before: MD6's second night was missing while
+ * every surface hard-coded matchday 6, so the board sat four days behind reality
+ * and nothing in the build complained.
+ */
+export const NEXT_MATCHDAY: number = (() => {
+  const blocks: [number, Fixture[]][] = [
+    [6, MD6],
+    [7, MD7],
+    [8, MD8],
+  ];
+  for (const [md, fixtures] of blocks) {
+    if ((RESULTS_BY_MD[md] ?? []).length < fixtures.length) return md;
+  }
+  return 8;
+})();
+
+/** The fixture list for whichever matchday is current. */
+export const CURRENT_FIXTURES: Fixture[] =
+  NEXT_MATCHDAY === 6 ? MD6 : NEXT_MATCHDAY === 7 ? MD7 : MD8;

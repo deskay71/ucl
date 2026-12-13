@@ -8,13 +8,21 @@ import {
   SEASON_SIMULATION,
   fixturesForTeam,
 } from "@/lib/model";
-import { TEAMS, MD6_NIGHT_ONE } from "@/data/ucl";
+import { MATCHDAYS } from "@/lib/model";
+import { TEAMS, NEXT_MATCHDAY } from "@/data/ucl";
+import { MATCHDAY, DAY_ONE, DAY_TWO, SPLIT, PLAYED, TONIGHT } from "@/lib/matchday";
 import { GRADED, LIVE_TABLE, NIGHT, TONIGHT_CARD, TRENDS } from "@/lib/matchday";
 import { MARKET_STUDY } from "@/lib/backtest";
 import { simulateTournament } from "@/lib/knockout";
 import { SIDE_BACKTESTS, SIDE_META, sideMarketsFor } from "@/lib/side-stats";
 
 const KNOCKOUT = simulateTournament(SEASON_SIMULATION.tables);
+
+/**
+ * A matchday is mid-block only while it is still the next one to be played and
+ * only half of it is in. Once it completes, it is history, not something live.
+ */
+const MID_FLIGHT = SPLIT && MATCHDAY === NEXT_MATCHDAY;
 
 /**
  * Machine-readable snapshot of the model output: the ranked matchday-6 card,
@@ -44,7 +52,9 @@ export async function GET() {
             },
           ])
         ),
-        fixtures: [...TONIGHT_CARD, ...UPCOMING_ANALYSES].slice(0, 12).map((a) => ({
+        // Only unplayed fixtures carry a price. MD6 is complete, so the list
+        // starts at the current matchday.
+        fixtures: UPCOMING_ANALYSES.slice(0, 12).map((a) => ({
           matchday: a.fixture.md,
           home: a.fixture.home,
           away: a.fixture.away,
@@ -55,18 +65,22 @@ export async function GET() {
         season: "2026/27",
         competition: "UEFA Champions League",
         stage: "League phase",
-        matchday: 6,
-        lastCompletedMatchday: 5,
-        remainingMatchdays: [6, 7, 8],
+        matchday: NEXT_MATCHDAY,
+        lastCompletedMatchday: NEXT_MATCHDAY - 1,
+        remainingMatchdays: MATCHDAYS,
         remainingFixtures: UPCOMING_ANALYSES.length,
-        // Matchday 6 is in flight: nine results in, nine fixtures to come.
-        inProgress: {
-          matchday: 6,
-          played: MD6_NIGHT_ONE.length,
-          remaining: TONIGHT_CARD.length,
-          playedDate: "2026-12-08",
-          nextDate: "2026-12-09",
-        },
+        // A matchday is only "in flight" while it is still the next one to be
+        // played *and* only half its fixtures are in. MD6 finished on 9 December,
+        // so this is null until MD7's first night is played.
+        inProgress: MID_FLIGHT
+          ? {
+              matchday: MATCHDAY,
+              played: PLAYED.length,
+              remaining: TONIGHT.length,
+              playedDate: DAY_ONE,
+              nextDate: DAY_TWO,
+            }
+          : null,
         generatedFrom: "data/ucl.ts",
         note: "Prices are model-estimated, not live bookmaker quotes.",
       },
@@ -141,8 +155,10 @@ export async function GET() {
           coverageLeg: { market: g.cover.short, probability: round(g.cover.probability), hit: g.coverHit },
         })),
       },
-      // Tonight, priced off the model refitted on the night-one results.
-      tonight: TONIGHT_CARD.map((a) => snapshot(a, TONIGHT_CARD.indexOf(a) + 1)),
+      // Priced second-night card. Only present while a matchday is mid-block.
+      tonight: MID_FLIGHT
+        ? TONIGHT_CARD.map((a) => snapshot(a, TONIGHT_CARD.indexOf(a) + 1))
+        : [],
       // The table with the night-one results folded in.
       liveTable: LIVE_TABLE.map((r, i) => ({
         position: i + 1,

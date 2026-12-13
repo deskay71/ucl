@@ -22,7 +22,7 @@ import { squadPressure } from "@/data/injuries";
 import { ALL_RESULTS } from "@/data/ucl";
 
 export const metadata: Metadata = {
-  title: "Matchday 6 live · night one graded, night two priced · UCL Edge",
+  title: "Matchday 6 review · all 18 fixtures graded · UCL Edge",
   description:
     "Matchday 6 is half played. Every night-one result graded against the model's published pick, the refit folded into the ratings, tonight's nine fixtures re-priced, and a market study covering 30 settled markets.",
 };
@@ -49,9 +49,9 @@ export default function LivePage() {
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow={`Matchday 6 · ${formatUtcDate(DAY_ONE)} played · ${formatUtcDate(DAY_TWO)} to come`}
-        title="Half a matchday, priced twice"
-        sub="Nine fixtures are in. Every one is graded against the pick the site published before kick-off, the ratings are refitted on those nine results, and tonight's nine are re-priced off the refitted model. Prices remain model estimates, not live bookmaker quotes."
+        eyebrow={`Matchday 6 · complete · ${formatUtcDate(DAY_ONE)} and ${formatUtcDate(DAY_TWO)}`}
+        title="Matchday 6, graded as it happened"
+        sub="Both nights are in. Each fixture is graded against the pick the site published before kick-off — priced off matchdays 1–5 only, so no result leaks into its own grade — then the ratings are refitted on the night-one scores to show how much the board moved before night two. Prices remain model estimates, not live bookmaker quotes."
         right={
           <div className="flex flex-wrap gap-1.5">
             <Tone tone="bad" size="xs">
@@ -249,11 +249,11 @@ export default function LivePage() {
         </div>
       </div>
 
-      {/* ── Tonight's re-priced card ── */}
+      {/* ── Night two, re-priced off the refitted model ── */}
       <SectionHeading
         eyebrow={`${formatUtcDate(DAY_TWO)} · ${TONIGHT.length} fixtures`}
-        title="Tonight, priced off the refitted model"
-        sub="Ratings, attack and defence are recomputed on MD1–5 plus last night's nine results. Availability and sentiment are the same matchday-6 inputs — the team-news snapshot is current, so applying it here is not a leak."
+        title="Night two, priced off the refitted model"
+        sub="A historical record of the second night's board: ratings, attack and defence recomputed on matchdays 1–5 plus the nine night-one results. The live board has since moved on to matchday 7, which prices off all 108 completed results."
         right={
           <div className="flex flex-wrap gap-1.5">
             <Tone tone="neutral" size="xs">

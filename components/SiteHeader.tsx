@@ -7,7 +7,7 @@ import { useState } from "react";
 const NAV = [
   { href: "/", label: "Terminal" },
   { href: "/standings", label: "Table" },
-  { href: "/live", label: "Live MD6" },
+  { href: "/live", label: "MD6 review" },
   { href: "/markets", label: "Side markets" },
   { href: "/results", label: "Results" },
   { href: "/knockout", label: "Road to final" },
@@ -64,7 +64,7 @@ export function SiteHeader() {
           <div className="ml-auto flex items-center gap-3">
             <span className="hidden items-center gap-1.5 rounded-full border border-rose-400/25 bg-rose-400/10 px-2.5 py-1 text-[10px] font-bold tracking-wide text-rose-400 sm:inline-flex">
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-rose-400" />
-              MD6 · 8–9 DEC
+              MD6 COMPLETE
             </span>
             <button
               onClick={() => setOpen((v) => !v)}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { NEXT_MATCHDAY } from "@/data/ucl";
 import { MATCHDAYS, type MatchAnalysis } from "@/lib/model";
 import { MatchCard } from "./MatchCard";
 import { Empty, Tone } from "./ui";
@@ -39,7 +40,8 @@ export function Controls({
    */
   byMatchday?: Record<number, MatchAnalysis[]>;
 }) {
-  const [md, setMd] = useState<number>(6);
+  // Open on the matchday actually being priced — never on a completed one.
+  const [md, setMd] = useState<number>(NEXT_MATCHDAY);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
   const [group, setGroup] = useState<(typeof GROUPS)[number]["id"]>("all");
   const [sort, setSort] = useState<"edge" | "confidence" | "kickoff">("edge");
@@ -105,11 +107,9 @@ export function Controls({
             );
           })}
           <span className="ml-1 text-[10.5px] text-mist-500">
-            {md === 6
-              ? "8–9 Dec 2026 · the immediate card"
-              : md === 7
-                ? "19–20 Jan 2027 · priced at the fixture date, not at the matchday-6 squad snapshot"
-                : "27 Jan 2027 · final league-phase round"}
+            {md === 7
+              ? "19–20 Jan 2027 · the immediate card, priced off all six completed matchdays"
+              : "27 Jan 2027 · final league-phase round"}
           </span>
         </div>
       ) : null}

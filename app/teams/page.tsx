@@ -18,7 +18,7 @@ export default function TeamsPage() {
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow="36 clubs · MD1–5"
+        eyebrow="36 clubs · MD1–6"
         title="Club index"
         sub="Every side in the phase, with its Elo rating, attack and defence multipliers, availability pressure, net sentiment and modelled qualification odds — plus all three of its remaining fixtures, each priced at its own date. Open a club for its full match log and forward calendar."
         right={<Tone tone="neutral" size="xs">{rows.length} clubs</Tone>}
@@ -123,7 +123,7 @@ export default function TeamsPage() {
       </div>
 
       <div className="panel px-4 py-3 text-[10.5px] leading-relaxed text-mist-500">
-        Elo is seeded from each club&apos;s UEFA coefficient and updated match by match across MD1–5, with a margin
+        Elo is seeded from each club&apos;s UEFA coefficient and updated match by match across MD1–6, with a margin
         multiplier so a five-goal win moves the rating further than a one-goal win. Attack and defence multipliers
         are goals-for and goals-against per game, shrunk 72% toward the league mean.
       </div>

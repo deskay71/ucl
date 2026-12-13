@@ -8,7 +8,7 @@ import { SectionHeading, Stat, Tone } from "@/components/ui";
 export const metadata: Metadata = {
   title: "Results & model scorecard · UCL Edge",
   description:
-    "All 99 completed 2026/27 Champions League league-phase matches — matchdays 1–5 plus matchday 6 night one — plus a walk-forward backtest grading the model's own picks on matchdays 3–5.",
+    "All 108 completed 2026/27 Champions League league-phase matches — matchdays 1 to 6 — plus a walk-forward backtest grading the model's own picks on matchdays 3–5.",
 };
 
 const MD_DATES: Record<number, string> = {
@@ -64,7 +64,7 @@ export default function ResultsPage() {
   return (
     <div className="space-y-5">
       <SectionHeading
-        eyebrow="Matchdays 1–5 · 90 results · matchday 6 in progress"
+        eyebrow="Matchdays 1–6 · 108 results · all played"
         title="Results & model scorecard"
         sub="Every completed league-phase match, plus an honest out-of-sample test: each matchday was re-priced by a model fitted only on the results available before it kicked off, then graded against what actually happened."
         right={
@@ -82,12 +82,12 @@ export default function ResultsPage() {
           href="/live"
           className="panel flex flex-wrap items-center gap-2 px-4 py-2.5 transition-colors hover:border-teal-400/30"
         >
-          <Tone tone="bad" size="xs">live</Tone>
+          <Tone tone="good" size="xs">review</Tone>
           <span className="text-[12px] font-semibold text-mist-200">
-            Matchday 6 is half played — {nightOne.length} of 18 fixtures are in
+            Matchday 6 complete — {nightOne.length} of 18 fixtures graded
           </span>
           <span className="text-[11px] text-mist-400">
-            Night one graded against the model, ratings refitted, tonight&apos;s nine re-priced →
+            Both nights graded against the pre-matchday board, ratings refitted between them →
           </span>
         </Link>
       )}
@@ -251,7 +251,7 @@ export default function ResultsPage() {
       <SectionHeading
         eyebrow={`All ${ALL_RESULTS.length} results`}
         title="Matchday by matchday"
-        sub="Scores as played. Home side first. Matchday 6 shows the nine fixtures already played; the other nine have not kicked off."
+        sub="Scores as played. Home side first. Every matchday is complete through MD6; the league phase resumes on 19–20 January 2027."
       />
       <div className="grid gap-3 lg:grid-cols-2">
         {Object.entries(RESULTS_BY_MD).map(([md, results]) => (
